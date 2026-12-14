@@ -14,11 +14,15 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation
   sdk/ios/NAPCore/NAPCore.m sdk/ios/PilotNLU/PilotNLU.m examples/ios/ShipmentService.m \
   tests/LanguageTests.m -o "$build/language"
 "$build/language"
-xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation \
-  -I sdk/ios/NAPCore/include -I sdk/ios/PilotAI/include -I sdk/ios/PilotNLU/include -I examples/ios -I "$build" \
-  sdk/ios/NAPCore/NAPCore.m sdk/ios/PilotAI/PilotAI.m sdk/ios/PilotNLU/PilotNLU.m \
-  examples/ios/ShipmentService.m examples/ios/ShipmentAI.m tests/AssistantTests.m -o "$build/assistant"
-"$build/assistant"
+for suite in AssistantTests ChatTests; do
+  xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation \
+    -I sdk/ios/NAPCore/include -I sdk/ios/PilotAI/include -I sdk/ios/PilotChat/include \
+    -I sdk/ios/PilotNLU/include -I examples/ios -I "$build" \
+    sdk/ios/NAPCore/NAPCore.m sdk/ios/PilotAI/PilotAI.m sdk/ios/PilotNLU/PilotNLU.m \
+    sdk/ios/PilotChat/PilotChat.m examples/ios/ShipmentService.m examples/ios/ShipmentAI.m \
+    "tests/$suite.m" -o "$build/$suite"
+  "$build/$suite"
+done
 swift build
 # The speech implementation is iOS-only and excluded from the host build.
 xcrun --sdk iphoneos clang -target arm64-apple-ios15.0 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \

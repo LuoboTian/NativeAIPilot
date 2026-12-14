@@ -45,15 +45,19 @@ NAPAssistant *ShipmentAssistantWithProvider(ShipmentService *service, NAPAuthori
     NAPPilot *pilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
     if (!NAPInstallForSource(pilot, service, @"ai", NULL)) return nil;
     PilotNLU *language = ShipmentLanguage();
+    // Keep the extra phrasing limited to reviewed AI proposals. Verify both fields locally.
+    NAPRule *delivery = [[NAPRule alloc] initWithID:@"shipment.lookup"
+        pattern:@"(?:请问|帮我看看|帮我查下)?(?:我)?(?<period>上个月|上月)"
+                @"(?:入手|买|购买|下单)的(?:那副|那个|那件|那把)?(?<keyword>[一-龥]{1,16})"
+                @"[，,]?(?:快递|包裹|物流)?(?:送到了吗|到货了吗|发货了吗|到哪儿了|什么时候到)[？?。]?"
+        aliases:ShipmentAliases() error:NULL];
+    PilotNLU *reviewed = [[PilotNLU alloc] initWithRules:delivery ? @[delivery] : @[]];
     NAPAssistant *assistant = [[NAPAssistant alloc] initWithPilot:pilot tools:NAPGeneratedAITools()
         policy:^NSDictionary *(NSString *identifier) {
             if (![identifier isEqual:@"shipment.lookup"] || !authorize(identifier)) return nil;
             return @{@"period": @[@"lastMonth"], @"keyword": @[@"耳机", @"鼠标", @"键盘"]};
         } validate:^BOOL(NSString *text, NSString *identifier, NAPFields *input) {
-            // Explicitly verify the extra fixture phrase and rely on local rules for the rest.
-            if ([text isEqual:@"我上月入手的那副耳机，快递送到了吗？"])
-                return [input[@"keyword"] isEqual:@"耳机"];
-            NAPCommand *command = [language parse:text];
+            NAPCommand *command = [language parse:text] ?: [reviewed parse:text];
             return [command.identifier isEqual:identifier] && [command.input isEqual:input];
         } provider:provider];
     assistant.timeout = 60;

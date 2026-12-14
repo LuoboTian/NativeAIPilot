@@ -7,12 +7,14 @@ let package = Package(
     products: [
         .library(name: "NAPCore", targets: ["NAPCore"]),
         .library(name: "PilotAI", targets: ["PilotAI"]),
+        .library(name: "PilotChat", targets: ["PilotChat"]),
         .library(name: "PilotNLU", targets: ["PilotNLU"]),
         .library(name: "PilotSpeech", targets: ["PilotSpeech"])
     ],
     targets: [
         .target(name: "NAPCore", path: "sdk/ios/NAPCore"),
         .target(name: "PilotAI", dependencies: ["NAPCore"], path: "sdk/ios/PilotAI"),
+        .target(name: "PilotChat", dependencies: ["PilotAI"], path: "sdk/ios/PilotChat"),
         .target(name: "PilotNLU", path: "sdk/ios/PilotNLU"),
         .target(name: "PilotSpeech", path: "sdk/ios/PilotSpeech", linkerSettings: [
             .linkedFramework("Speech", .when(platforms: [.iOS])),

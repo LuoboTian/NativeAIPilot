@@ -2,6 +2,7 @@
 #import "ShipmentService.h"
 #import "ShipmentLanguage.h"
 #import "ShipmentAI.h"
+#import "PilotChat.h"
 #import "PilotSpeech.h"
 
 #if DEBUG && TARGET_OS_SIMULATOR
@@ -61,6 +62,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 @implementation DemoController {
     NAPPilot *_pilot;
     NAPAssistant *_assistant;
+    NSString *_destination;
     UIButton *_smart;
     UIStackView *_aiActions;
     UIStackView *_choices;
@@ -96,6 +98,23 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     };
     _pilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
     _assistant = ShipmentAssistant(_orders, authorize);
+#if DEBUG
+    NSDictionary *env = NSProcessInfo.processInfo.environment;
+    if (env[@"NAP_CHAT_ENDPOINT"]) {
+        NSURL *url = [NSURL URLWithString:env[@"NAP_CHAT_ENDPOINT"]];
+        NSString *format = env[@"NAP_CHAT_FORMAT"] ?: @"chat";
+        NSString *model = env[@"NAP_CHAT_MODEL"];
+        NAPChatProvider *provider = [[NAPChatProvider alloc] initWithEndpoint:url model:model
+            format:[format isEqual:@"messages"] ? NAPClaudeMessages : NAPChatCompletions
+            credential:^NSString *{ return NSProcessInfo.processInfo.environment[@"NAP_CHAT_TOKEN"]; }];
+        if (provider && [env[@"NAP_CHAT_TOKEN"] length] && [@[@"messages", @"chat"] containsObject:format]) {
+            _destination = [NSString stringWithFormat:@"%@ · %@", url.host, model];
+            _assistant = ShipmentAssistantWithProvider(_orders, authorize, provider);
+        } else {
+            _assistant = nil;
+        }
+    }
+#endif
     NSError *error = nil;
     if (!NAPInstallGenerated(_pilot, _orders, &error)) {
         self.view = Label(error.localizedDescription, UIFontTextStyleBody, UIColor.systemRedColor);
@@ -151,7 +170,8 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[button, _voice, _cancel]];
     _smart = [UIButton buttonWithConfiguration:UIButtonConfiguration.tintedButtonConfiguration primaryAction:nil];
     _smart.accessibilityIdentifier = @"smart";
-    [_smart setTitle:@"智能查询 · 模拟模型" forState:UIControlStateNormal];
+    NSString *title = _destination ? @"智能查询 · 在线模型" : @"智能查询 · 模拟模型";
+    [_smart setTitle:_assistant ? title : @"模型配置不可用" forState:UIControlStateNormal];
     [_smart setImage:[UIImage systemImageNamed:@"sparkles"] forState:UIControlStateNormal];
     [_smart addTarget:self action:@selector(smartLookup) forControlEvents:UIControlEventTouchUpInside];
     _smart.enabled = _assistant != nil;
@@ -180,7 +200,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     UIStackView *content = Stack(@[
         Label(@"NativeAIPilot   /   OC Demo", UIFontTextStyleHeadline, self.view.tintColor),
         Label(@"物流查询", UIFontTextStyleLargeTitle, UIColor.labelColor),
-        Label(@"离线解析  ·  模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
+        Label(_destination ? @"在线查询需确认  ·  模拟订单" : @"离线解析  ·  模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
         _query, actions, _aiActions, receipt, controls,
         Label(@"关闭模拟登录后再次查询，检查业务调用次数是否保持不变。", UIFontTextStyleFootnote, UIColor.secondaryLabelColor)
     ], NO);
@@ -360,13 +380,27 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 - (void)smartLookup {
     [_query resignFirstResponder];
     [self invalidateQuery];
+    NSString *query = [_query.text copy];
+    if (_destination && self.isSignedIn && query.length) {
+        _parsed.text = _destination;
+        _result.text = [NSString stringWithFormat:@"发送这句话和可用工具描述？\n“%@”", query];
+        _result.textColor = UIColor.labelColor;
+        __weak typeof(self) weakSelf = self;
+        [self addChoice:@"允许本次发送" action:^{ [weakSelf submitQuery:query]; }];
+        [self addChoice:@"取消" action:^{ [weakSelf resetResult]; }];
+        return;
+    }
+    [self submitQuery:query];
+}
+
+- (void)submitQuery:(NSString *)query {
     NSUInteger revision = _revision;
     _orders.status = [_status titleForSegmentAtIndex:_status.selectedSegmentIndex];
-    _parsed.text = @"模拟模型 · 仅在本机运行";
+    _parsed.text = _destination ?: @"模拟模型 · 仅在本机运行";
     _result.text = @"正在查询…";
     _result.textColor = UIColor.secondaryLabelColor;
     __weak typeof(self) weakSelf = self;
-    [_assistant submit:_query.text review:^(NSString *identifier, NAPFields *input, NAPReviewDecision decide) {
+    [_assistant submit:query review:^(NSString *identifier, NAPFields *input, NAPReviewDecision decide) {
         DemoController *controller = weakSelf;
         if (!controller || revision != controller->_revision) return;
         controller->_parsed.text = [NSString stringWithFormat:@"账号 %@ · 上个月 · %@",
@@ -384,7 +418,9 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
             switch (error.code) {
                 case NAPAIDenied: message = @"请先登录"; break;
                 case NAPAINeedsInput: message = @"请说明商品和购买时间"; break;
-                case NAPAIUnsupported: message = @"模拟模型未收录这句话，请试试文字查询"; break;
+                case NAPAIUnsupported: message = @"暂不支持这条指令，请试试文字查询"; break;
+                case NAPAIUnavailable: message = @"模型服务不可用，请试试文字查询"; break;
+                case NAPAIInvalidReply: message = @"模型回复无效，未执行查询"; break;
                 case NAPAICancelled: [controller resetResult]; return;
                 case NAPAITimedOut: message = @"查询超时"; break;
                 default: message = @"本次查询未完成"; break;

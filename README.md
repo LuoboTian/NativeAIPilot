@@ -1,7 +1,7 @@
 # NativeAIPilot
 
 Register native app actions and call them through a small Objective-C SDK.
-The iOS demo runs locally with sample orders and a generated App Intent. It needs no account,
+By default the iOS demo runs locally with sample orders and a generated App Intent. It needs no account,
 model service, or network connection at runtime.
 
 ## Run the demo
@@ -86,6 +86,68 @@ if (NAPInstallForSource(aiPilot, service, @"ai", &error)) {
   account. This cancels pending work and suppresses queued results. Clear
   previous UI state and dismiss any prompts. Cancellation cannot undo a dispatched
   read. See the [demo controller](examples/ios/main.m) for an example.
+
+## Connect a model with PilotChat
+
+**PilotChat** is an optional Swift package product for iOS and macOS. It
+implements `NAPModelProvider` with two non-streaming HTTPS formats. Choose
+a model that supports function calling. The following routes use the
+providers' documented formats. Tests intercept HTTP locally and do not
+establish live model compatibility.
+
+| Demo option | Format | Full endpoint |
+| --- | --- | --- |
+| `deepseek` | [Chat Completions](https://api-docs.deepseek.com/guides/tool_calls/) | `https://api.deepseek.com/chat/completions` |
+| `openai` | [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) | `https://api.openai.com/v1/chat/completions` |
+| `claude` | [Messages](https://platform.claude.com/docs/en/api/messages/create) | `https://api.anthropic.com/v1/messages` |
+| Custom HTTPS URL | Chat Completions | Exact endpoint including any prefix and path |
+
+For a local simulator experiment, replace the model placeholder with the
+ID available to your account. The script asks for a temporary credential
+after the build. Verify the destination before entering it. Do not put
+tokens in command arguments, shared schemes or source files.
+
+```sh
+./scripts/demo-ios.sh --chat deepseek '<model-id>'
+./scripts/demo-ios.sh --chat openai '<model-id>'
+./scripts/demo-ios.sh --chat claude '<model-id>'
+./scripts/demo-ios.sh --chat 'https://gateway.example.org/v1/chat/completions' '<model-id>'
+```
+
+The debug app reads `NAP_CHAT_ENDPOINT`, `NAP_CHAT_MODEL`, `NAP_CHAT_FORMAT`
+(`chat` or `messages`) and `NAP_CHAT_TOKEN` from the launched process
+environment. Other local debugging tools may see this credential. Run
+`./scripts/demo-ios.sh` without flags to replace the process with the
+offline demo. The Release demo ignores these variables.
+
+Tap **智能查询 · 在线模型**. Inspect the destination and query before
+choosing **允许本次发送**. Each submission, including a follow-up, sends
+the current text, system instructions and filtered tool definitions.
+Provider charges may apply. The demo asks for separate approval before
+calling the native service. Plain model text cannot become an order
+status. The app never sends the service result back to the model.
+
+For production, use a host-controlled gateway with short-lived credentials.
+Keep vendor secrets on the server. Inject the provider into the existing
+assistant in place of the fixture.
+
+```objc
+@import PilotChat;
+
+NAPChatProvider *provider = [[NAPChatProvider alloc]
+    initWithEndpoint:gatewayURL model:modelID format:NAPChatCompletions
+    credential:^NSString *{ return [session currentAccessToken]; }];
+```
+
+Use a complete HTTPS URL without user info, query or fragment. Chat uses
+Bearer authentication. `NAPClaudeMessages` uses `x-api-key` and the
+`2023-06-01` version header. Redirects are refused. Responses are capped
+at 256 KiB. The adapter accepts one function call or one Messages
+`tool_use` block. It reserves `nap_request_details` for clarification.
+Streaming, parallel tools, the Responses API and provider-specific
+auth schemes need separate adapters. Review the host's language checks
+before adding new domains. The demo only recognizes a limited set of
+Chinese product and time expressions.
 
 ## Speak a query on iOS
 

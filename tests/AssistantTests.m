@@ -128,7 +128,8 @@ int main(void) {
         // Check the host against plausible but invented arguments from a provider.
         NAPAssistant *guarded = ShipmentAssistantWithProvider(service, authorize, provider);
         for (NSString *text in @[@"帮我查物流", @"别查上个月买的耳机物流", @"这个月耳机物流",
-                                 @"上个月鼠标物流", @"上个月耳机和键盘物流", @"帮我退上个月买的耳机"]) {
+                                 @"上个月鼠标物流", @"上个月耳机和键盘物流", @"帮我退上个月买的耳机",
+                                 @"我上月入手的键盘，快递送到了吗？", @"上月和本月买的耳机发货了吗？"]) {
             [guarded submit:text completion:expect(NAPAINeedsInput, nil)];
             provider.respond(call);
             drain(++expected);
@@ -199,6 +200,9 @@ int main(void) {
         dispatch_async(dispatch_get_main_queue(), ^{ [delayed invalidateSession]; });
         drain(++expected);
         slow.pending = nil;
+        [guarded submit:@"请问我上个月入手的蓝牙耳机，包裹到货了吗？" completion:expect(0, @"已签收")];
+        provider.respond(call);
+        drain(++expected);
         NSLog(@"PilotAI passed %d request completions", completed);
     }
     return 0;

@@ -4,6 +4,22 @@
 @end
 
 @implementation PilotDemoUITests
+- (void)testRemoteConsent {
+    XCUIApplication *app = [XCUIApplication new];
+    app.launchArguments = @[@"-ResetDemoLogin"];
+    app.launchEnvironment = @{@"NAP_CHAT_ENDPOINT": @"https://example.invalid/chat/completions",
+        @"NAP_CHAT_MODEL": @"example", @"NAP_CHAT_TOKEN": @"fixture"};
+    [app launch];
+    [app.buttons[@"smart"] tap];
+    XCTAssertTrue([app.staticTexts[@"parsed"].label containsString:@"example.invalid"]);
+    XCTAssertTrue(app.buttons[@"允许本次发送"].exists);
+    [app.buttons[@"取消"] tap];
+    XCTAssertFalse(app.buttons[@"允许本次发送"].exists);
+    XCTAssertTrue([app.staticTexts[@"count"].label hasSuffix:@"业务调用 0 次"]);
+    [app.buttons[@"lookup"] tap];
+    XCTAssertEqualObjects(app.staticTexts[@"result"].label, @"运输中");
+}
+
 - (void)testSimulatedAssistant {
     XCUIApplication *app = [XCUIApplication new];
     app.launchArguments = @[@"-ResetDemoLogin"];
