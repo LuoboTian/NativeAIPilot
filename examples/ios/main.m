@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "ShipmentService.h"
+#import "ShipmentLanguage.h"
 
 static UILabel *Label(NSString *text, UIFontTextStyle style, UIColor *color) {
     UILabel *label = [UILabel new];
@@ -30,6 +31,9 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 
 @implementation DemoController {
     NAPPilot *_pilot;
+    PilotNLU *_language;
+    UITextField *_query;
+    UILabel *_parsed;
     ShipmentService *_orders;
     UISwitch *_signedIn;
     UISegmentedControl *_status;
@@ -66,6 +70,19 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     UIStackView *controls = Stack(@[login,
         Label(@"测试订单状态", UIFontTextStyleSubheadline, UIColor.secondaryLabelColor), _status], YES);
 
+    _language = ShipmentLanguage();
+    _query = [UITextField new];
+    _query.borderStyle = UITextBorderStyleRoundedRect;
+    _query.accessibilityIdentifier = @"query";
+    _query.accessibilityLabel = @"查询内容";
+    _query.text = @"帮我查一下上个月买的耳机物流";
+    _query.placeholder = @"上个月买的耳机到哪了？";
+    _query.clearButtonMode = UITextFieldViewModeWhileEditing;
+    _query.returnKeyType = UIReturnKeySearch;
+    [_query addTarget:self action:@selector(lookup) forControlEvents:UIControlEventEditingDidEndOnExit];
+    [_query addTarget:self action:@selector(resetResult) forControlEvents:UIControlEventEditingChanged];
+    _parsed = Label(@"", UIFontTextStyleFootnote, UIColor.secondaryLabelColor);
+    _parsed.accessibilityIdentifier = @"parsed";
     UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
     config.title = @"查询物流";
     config.image = [UIImage systemImageNamed:@"shippingbox"];
@@ -81,12 +98,12 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     _count.accessibilityIdentifier = @"count";
     [self resetResult];
     UIStackView *receipt = Stack(@[
-        Label(@"执行结果", UIFontTextStyleHeadline, UIColor.labelColor), _result, _count], YES);
+        Label(@"执行结果", UIFontTextStyleHeadline, UIColor.labelColor), _parsed, _result, _count], YES);
     UIStackView *content = Stack(@[
         Label(@"NativeAIPilot   /   OC Demo", UIFontTextStyleHeadline, self.view.tintColor),
         Label(@"物流查询", UIFontTextStyleLargeTitle, UIColor.labelColor),
-        Label(@"上个月购买的耳机  ·  本地模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
-        controls, button, receipt,
+        Label(@"离线解析  ·  模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
+        _query, button, receipt, controls,
         Label(@"关闭模拟登录后再次查询，检查业务调用次数是否保持不变。", UIFontTextStyleFootnote, UIColor.secondaryLabelColor)
     ], NO);
     content.spacing = 20;
@@ -112,6 +129,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 
 - (void)resetResult {
     ShipmentService.demoSignedIn = _signedIn.isOn;
+    _parsed.text = @"试试把耳机换成鼠标或键盘";
     _result.text = @"等待查询";
     _result.textColor = UIColor.secondaryLabelColor;
     [self updateCount];
@@ -122,8 +140,18 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 }
 
 - (void)lookup {
+    [_query resignFirstResponder];
+    NAPCommand *command = [_language parse:_query.text];
+    if (!command) {
+        _parsed.text = @"示例：上个月买的鼠标到哪了？";
+        _result.text = @"未识别，请说明上个月购买的商品和物流需求";
+        _result.textColor = UIColor.systemOrangeColor;
+        return;
+    }
+    _parsed.text = [NSString stringWithFormat:@"%@  ·  %@  ·  %@", command.identifier,
+                    command.input[@"keyword"], command.input[@"period"]];
     _orders.status = [_status titleForSegmentAtIndex:_status.selectedSegmentIndex];
-    [_pilot execute:@"shipment.lookup" input:@{@"keyword": @"耳机", @"period": @"lastMonth"}
+    [_pilot execute:command.identifier input:command.input
          completion:^(NAPFields *output, NSError *error) {
         self->_result.text = error.code == NAPErrorDenied ? @"请先登录" : (error.localizedDescription ?: output[@"status"]);
         self->_result.textColor = error ? UIColor.systemRedColor : UIColor.systemIndigoColor;

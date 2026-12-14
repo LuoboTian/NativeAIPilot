@@ -9,6 +9,11 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation
   -I sdk/ios/NAPCore/include -I examples/ios -I "$build" sdk/ios/NAPCore/NAPCore.m \
   examples/ios/ShipmentService.m tests/CoreTests.m -o "$build/tests"
 "$build/tests"
+xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation \
+  -I sdk/ios/NAPCore/include -I sdk/ios/PilotNLU/include -I examples/ios -I "$build" \
+  sdk/ios/NAPCore/NAPCore.m sdk/ios/PilotNLU/PilotNLU.m examples/ios/ShipmentService.m \
+  tests/LanguageTests.m -o "$build/language"
+"$build/language"
 swift build
 scripts/generate.sh "$build/swift" tests/SwiftShipment.swift SwiftShipment
 for file in capabilities.json tools.json NAPGenerated.h NAPIntents.swift; do

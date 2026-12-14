@@ -18,7 +18,8 @@ The script prefers a booted iPhone. Pass a simulator UDID as its first
 argument to choose one. You can also open `examples/ios/PilotDemo.xcodeproj`
 and run the PilotDemo scheme.
 
-1. Tap **查询物流** to retrieve the sample shipment.
+1. Keep the sample text **帮我查一下上个月买的耳机物流** and tap **查询物流**.
+   The result shows the parsed command and the local shipment status.
 2. Select **已签收** and query again. The status changes to match the local order.
 3. Turn off **模拟登录** and retry. The app asks you to sign in and the service
    call count stays at two. Turn it back on before trying the shortcut.
@@ -26,6 +27,38 @@ and run the PilotDemo scheme.
    for period. The shortcut returns only the shipment summary. Try 鼠标 for
    multiple matches or 键盘 for no match. The login switch uses local demo
    preferences. Production apps must check their own session and permissions.
+
+## Parse text offline
+
+Link the optional **PilotNLU** Swift package product to match text against
+host-defined rules. The [demo rules](examples/ios/ShipmentLanguage.h) accept
+a limited Chinese vocabulary. Try these inputs in the app with login enabled.
+
+| Text | Result |
+| --- | --- |
+| 帮我找到上个月购买的耳机，查看一下物流信息。 | Configured shipment status |
+| 上月的蓝牙耳机到哪了？ | Same order as 耳机 |
+| 上个月买的鼠标到哪了？ | Multiple orders |
+| 查询上月键盘的快递 | No order |
+| 帮我查一下物流 | No dispatch |
+
+Each trusted regular expression matches the entire trimmed utterance.
+Named captures map through field-specific dictionaries to canonical strings.
+For example, 上月 and 上个月 both become `lastMonth`. Empty input, text longer
+than 256 UTF-16 units, unknown phrases and conflicting commands return `nil`.
+Keep patterns simple and bounded. Never load patterns from user input.
+
+```objc
+PilotNLU *language = ShipmentLanguage(); // Demo rules
+NAPCommand *command = [language parse:@"上个月的耳机物流"];
+if (command) {
+    [pilot execute:command.identifier input:command.input completion:finish];
+}
+```
+
+The parser returns a candidate only. Use the app registry for in-app text
+and check access on every call. Speech capture and general-purpose language
+models are outside this module.
 
 ## Use NAPCore
 
