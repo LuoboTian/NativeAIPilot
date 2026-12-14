@@ -45,6 +45,6 @@ jobs:
         run: |
           pod lib lint NativeAIPilot.podspec --platforms=ios --skip-tests
           cd examples/PodDemo
-          pod install
+          NAP_TEST_COMMIT="$(git rev-parse HEAD)" pod install
           xcodebuild -quiet -workspace PodDemo.xcworkspace -scheme PodDemo \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/PodDemo" build

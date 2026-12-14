@@ -9,12 +9,12 @@ Pod::Spec.new do |s|
   s.source = { :git => 'https://github.com/LuoboTian/NativeAIPilot.git', :tag => release }
   s.ios.deployment_target = '15.0'
   s.requires_arc = true
-  s.preserve_paths = 'tools/swift-plugin/*'
   s.default_subspecs = 'Core', 'NLU', 'AI', 'Chat', 'Speech'
 
   { 'Core' => 'NAPCore', 'NLU' => 'PilotNLU', 'AI' => 'PilotAI',
     'Chat' => 'PilotChat', 'Speech' => 'PilotSpeech' }.each do |name, folder|
     s.subspec name do |sub|
+      sub.preserve_paths = 'tools/swift-plugin/*' if name == 'Core'
       sub.source_files = "sdk/ios/#{folder}/**/*.{h,m}"
       sub.public_header_files = "sdk/ios/#{folder}/include/*.h"
       sub.dependency 'NativeAIPilot/Core' if name == 'AI'

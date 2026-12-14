@@ -2,12 +2,19 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'PodDemo' do
-  pod 'NativeAIPilot/Core', :path => '../..'
+  # CI installs a Git snapshot so that CocoaPods performs its normal file cleanup.
+  if ENV['NAP_TEST_COMMIT']
+    pod 'NativeAIPilot/Core', :git => "file://#{File.expand_path('../..', __dir__)}",
+        :commit => ENV.fetch('NAP_TEST_COMMIT')
+    root = '$(PODS_ROOT)/NativeAIPilot'
+  else
+    pod 'NativeAIPilot/Core', :path => '../..'
+    root = '$(SRCROOT)/../..'
+  end
 
-  # For a Git dependency use '$(PODS_ROOT)/NativeAIPilot' as input zero.
   script_phase :name => 'Generate NativeAIPilot bindings',
     :execution_position => :before_compile,
-    :input_files => ['$(SRCROOT)/../..', '$(SRCROOT)/EchoService.h'],
+    :input_files => [root, '$(SRCROOT)/EchoService.h'],
     :output_files => ['$(DERIVED_FILE_DIR)/NAPBindings.h'],
     :script => 'bash "$SCRIPT_INPUT_FILE_0/tools/swift-plugin/objc.sh"'
 end
