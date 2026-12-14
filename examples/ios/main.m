@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "ShipmentService.h"
 #import "ShipmentLanguage.h"
+#import "ShipmentAI.h"
 #import "PilotSpeech.h"
 
 #if DEBUG && TARGET_OS_SIMULATOR
@@ -59,6 +60,9 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 
 @implementation DemoController {
     NAPPilot *_pilot;
+    NAPAssistant *_assistant;
+    UIButton *_smart;
+    NSUInteger _revision;
     PilotNLU *_language;
     UITextField *_query;
     PilotSpeech *_speech;
@@ -84,9 +88,11 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     _signedIn.accessibilityIdentifier = @"signedIn";
     [_signedIn addTarget:self action:@selector(resetResult) forControlEvents:UIControlEventValueChanged];
     __weak typeof(self) weakSelf = self;
-    _pilot = [[NAPPilot alloc] initWithAuthorizer:^BOOL(NSString *identifier) {
+    NAPAuthorizer authorize = ^BOOL(NSString *identifier) {
         return [identifier isEqual:@"shipment.lookup"] && weakSelf.isSignedIn;
-    }];
+    };
+    _pilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
+    _assistant = ShipmentAssistant(_orders, authorize);
     NSError *error = nil;
     if (!NAPInstallGenerated(_pilot, _orders, &error)) {
         self.view = Label(error.localizedDescription, UIFontTextStyleBody, UIColor.systemRedColor);
@@ -136,6 +142,12 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     _cancel.hidden = YES;
     [_cancel addTarget:self action:@selector(cancelVoice) forControlEvents:UIControlEventTouchUpInside];
     UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[button, _voice, _cancel]];
+    _smart = [UIButton buttonWithConfiguration:UIButtonConfiguration.tintedButtonConfiguration primaryAction:nil];
+    _smart.accessibilityIdentifier = @"smart";
+    [_smart setTitle:@"智能查询 · 模拟模型" forState:UIControlStateNormal];
+    [_smart setImage:[UIImage systemImageNamed:@"sparkles"] forState:UIControlStateNormal];
+    [_smart addTarget:self action:@selector(smartLookup) forControlEvents:UIControlEventTouchUpInside];
+    _smart.enabled = _assistant != nil;
     actions.spacing = 8;
     actions.distribution = UIStackViewDistributionFillEqually;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(backgrounded:)
@@ -151,10 +163,10 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
         Label(@"NativeAIPilot   /   OC Demo", UIFontTextStyleHeadline, self.view.tintColor),
         Label(@"物流查询", UIFontTextStyleLargeTitle, UIColor.labelColor),
         Label(@"离线解析  ·  模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
-        _query, actions, receipt, controls,
+        _query, actions, _smart, receipt, controls,
         Label(@"关闭模拟登录后再次查询，检查业务调用次数是否保持不变。", UIFontTextStyleFootnote, UIColor.secondaryLabelColor)
     ], NO);
-    content.spacing = 20;
+    content.spacing = 14;
     UIScrollView *scroll = [UIScrollView new];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     content.translatesAutoresizingMaskIntoConstraints = NO;
@@ -175,11 +187,13 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 
 - (void)backgrounded:(NSNotification *)notification {
     if (_speech) [self cancelVoice];
+    else [self resetResult];
 }
 
 - (void)endVoice {
     _speech = nil;
     _voice.enabled = _lookup.enabled = _query.enabled = _signedIn.enabled = _status.enabled = YES;
+    _smart.hidden = NO;
     _lookup.hidden = NO;
     _cancel.hidden = YES;
     [_voice setTitle:@" 语音查询" forState:UIControlStateNormal];
@@ -205,6 +219,8 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 #endif
     _speech = [[sessionClass alloc] initWithLocale:[NSLocale localeWithLocaleIdentifier:@"zh-CN"]];
     _voice.enabled = _lookup.enabled = _query.enabled = _signedIn.enabled = _status.enabled = NO;
+    [self invalidateQuery];
+    _smart.hidden = YES;
     _lookup.hidden = YES;
     _cancel.hidden = NO;
     _parsed.text = @"仅在设备上识别普通话";
@@ -241,7 +257,13 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 
 - (BOOL)isSignedIn { return _signedIn.isOn; }
 
+- (void)invalidateQuery {
+    _revision++;
+    [_assistant cancel];
+}
+
 - (void)resetResult {
+    [self invalidateQuery];
     ShipmentService.demoSignedIn = _signedIn.isOn;
     _parsed.text = @"试试把耳机换成鼠标或键盘";
     _result.text = @"等待查询";
@@ -253,7 +275,36 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     _count.text = [NSString stringWithFormat:@"shipment.lookup  ·  业务调用 %lu 次", (unsigned long)_orders.lookupCount];
 }
 
+- (void)smartLookup {
+    [_query resignFirstResponder];
+    [self invalidateQuery];
+    NSUInteger revision = _revision;
+    _orders.status = [_status titleForSegmentAtIndex:_status.selectedSegmentIndex];
+    _parsed.text = @"模拟模型 · 仅在本机运行";
+    _result.text = @"正在查询…";
+    _result.textColor = UIColor.secondaryLabelColor;
+    __weak typeof(self) weakSelf = self;
+    [_assistant submit:_query.text completion:^(NAPFields *output, NSError *error) {
+        DemoController *controller = weakSelf;
+        if (!controller || revision != controller->_revision) return;
+        NSString *message = output[@"status"];
+        if (error) {
+            switch (error.code) {
+                case NAPAIDenied: message = @"请先登录"; break;
+                case NAPAINeedsInput: message = @"请说明商品和购买时间"; break;
+                case NAPAIUnsupported: message = @"模拟模型未收录这句话，请试试文字查询"; break;
+                case NAPAITimedOut: message = @"查询超时"; break;
+                default: message = @"本次查询未完成"; break;
+            }
+        }
+        controller->_result.text = message;
+        controller->_result.textColor = error ? UIColor.systemRedColor : UIColor.systemIndigoColor;
+        [controller updateCount];
+    }];
+}
+
 - (void)lookup {
+    [self invalidateQuery];
     [_query resignFirstResponder];
     NAPCommand *command = [_language parse:_query.text];
     if (!command) {

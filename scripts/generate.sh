@@ -28,6 +28,6 @@ esac
 python3 tools/extractors/spec.py < "$stage/declarations" > "$stage/capabilities.json"
 cargo run --quiet --locked --manifest-path tools/nap-gen/Cargo.toml -- \
   "$stage/capabilities.json" "$stage/NAPGenerated.h" --adapters
-for file in NAPGenerated.h NAPIntents.swift tools.json capabilities.json; do
+for file in NAPGenerated.h NAPAITools.h NAPIntents.swift tools.json capabilities.json; do
     cmp -s "$stage/$file" "$out/$file" || mv -f "$stage/$file" "$out/$file"
 done

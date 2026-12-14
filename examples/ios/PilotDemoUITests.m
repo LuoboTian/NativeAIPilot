@@ -4,6 +4,23 @@
 @end
 
 @implementation PilotDemoUITests
+- (void)testSimulatedAssistant {
+    XCUIApplication *app = [XCUIApplication new];
+    app.launchArguments = @[@"-ResetDemoLogin"];
+    [app launch];
+    XCUIElement *smart = app.buttons[@"smart"];
+    [smart tap];
+    XCTAssertEqualObjects(app.staticTexts[@"result"].label, @"运输中");
+    [app.buttons[@"已签收"] tap];
+    [smart tap];
+    XCTAssertEqualObjects(app.staticTexts[@"result"].label, @"已签收");
+    [app.switches[@"signedIn"] tap];
+    [smart tap];
+    XCTAssertEqualObjects(app.staticTexts[@"result"].label, @"请先登录");
+    XCTAssertTrue([app.staticTexts[@"count"].label hasSuffix:@"业务调用 2 次"]);
+    [app.switches[@"signedIn"] tap];
+}
+
 - (void)testVoiceDenied {
     XCUIApplication *app = [XCUIApplication new];
     app.launchArguments = @[@"-ResetDemoLogin", @"-FixtureSpeech", @"-FixtureDenied"];

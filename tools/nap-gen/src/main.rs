@@ -51,15 +51,18 @@ fn parse(json: &str) -> Result<Spec, String> {
     if spec.spec_version != 1 {
         return Err("specVersion must be 1".into());
     }
-    let mut ids = BTreeSet::new();
+    let mut ids = BTreeMap::new();
     let mut methods = BTreeSet::new();
 
     spec.capabilities.sort_by(|a, b| a.id.cmp(&b.id));
     for a in &spec.capabilities {
         let id = &a.id;
         let method = &a.binding;
-        if !id.split('.').all(identifier) || !ids.insert(id.replace('.', "_")) {
-            return Err(format!("invalid or colliding capability id: {id}"));
+        if !id.split('.').all(identifier) {
+            return Err(format!("invalid capability id: {id}"));
+        }
+        if let Some(other) = ids.insert(id.replace('.', "_"), id) {
+            return Err(format!("colliding capability ids: {other} and {id}"));
         }
         if !identifier(method) || !methods.insert(method) {
             return Err(format!("{id}: invalid or duplicate binding"));
@@ -166,6 +169,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let code = registry(&spec);
     if adapters {
         fs::write(
+            output.with_file_name("NAPAITools.h"),
+            adapters::ai_catalog(&spec.capabilities),
+        )?;
+        fs::write(
             output.with_file_name("tools.json"),
             adapters::tools(&spec.capabilities),
         )?;
@@ -211,6 +218,21 @@ mod tests {
         assert!(swift.contains("requiresAuthentication"));
     }
     #[test]
+    fn catalog_excludes_app_only_entries() {
+        let mut spec: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        let list = spec["capabilities"].as_array_mut().unwrap();
+        list.push(list[0].clone());
+        list[0]["sources"] = serde_json::json!(["app", "ai"]);
+        list[1]["id"] = "app.only".into();
+        list[1]["binding"] = "localOnly".into();
+        let spec = parse(&spec.to_string()).unwrap();
+        let catalog = adapters::ai_catalog(&spec.capabilities);
+        assert!(catalog.contains("shipment_lookup") && catalog.contains("shipment.lookup"));
+        assert!(!catalog.contains("app.only") && !catalog.contains("app_only"));
+        assert!(!adapters::tools(&spec.capabilities).contains("app_only"));
+        assert!(registry(&spec).contains("app.only"));
+    }
+    #[test]
     fn stable_output() {
         let expected = generate(SAMPLE).unwrap();
         assert!(expected.contains("nap_lookupShipment:input"));
@@ -240,7 +262,8 @@ mod tests {
         list.push(list[0].clone());
         assert!(generate(&spec.to_string()).is_err());
         spec["capabilities"][1]["id"] = "shipment_lookup".into();
-        assert!(generate(&spec.to_string()).is_err());
+        let error = generate(&spec.to_string()).unwrap_err();
+        assert!(error.contains("shipment.lookup") && error.contains("shipment_lookup"));
         spec["capabilities"] = serde_json::json!([]);
         assert!(!generate(&spec.to_string())
             .unwrap()

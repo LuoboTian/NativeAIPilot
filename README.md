@@ -28,6 +28,51 @@ and run the PilotDemo scheme.
    multiple matches or 键盘 for no match. The login switch uses local demo
    preferences. Production apps must check their own session and permissions.
 
+## Try PilotAI with a simulated model
+
+Tap **智能查询 · 模拟模型** with the default text, or paste
+**我上月入手的那副耳机，快递送到了吗？**. Change the order status and
+repeat the query to see the native result change. **帮我查物流** asks for
+more information. The [fixture provider](examples/ios/ShipmentAI.m) uses
+a small set of exact phrases. No model runs and no data leaves the app.
+Typed and spoken queries never fall back to this provider automatically.
+
+Link **PilotAI** to use the adapter. It depends on **NAPCore**. Generate
+the headers below, create a dedicated registry, and keep the assistant
+alive for the session.
+
+```objc
+@import PilotAI;
+#import "NAPGenerated.h"
+#import "NAPAITools.h"
+
+NAPPilot *aiPilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
+if (NAPInstallForSource(aiPilot, service, @"ai", &error)) {
+    self.assistant = [[NAPAssistant alloc] initWithPilot:aiPilot
+        tools:NAPGeneratedAITools() policy:policy validate:validate provider:provider];
+    [self.assistant submit:text completion:completion];
+}
+```
+
+- The host supplies `policy` to hide tools (return nil) or narrow input
+  fields to lists of allowed values. The provider receives the submitted
+  text and visible input definitions only. The host must approve any data
+  transfer before submitting text to an external provider.
+- Implement [NAPModelProvider](sdk/ios/PilotAI/include/PilotAI.h) to return
+  one complete, immutable response. Reject duplicate JSON keys, multiple
+  calls and truncated replies before converting wire data to a dictionary.
+  A call looks like `{"kind":"call","tool":"shipment_lookup","arguments":{"keyword":"耳机","period":"lastMonth"}}`.
+  A `clarify` reply names a tool and a nonempty `missing` field list.
+  An `unsupported` reply contains only its kind.
+- The assistant checks the proposed call against the visible tools and
+  current policy. The host's `validate` block verifies the arguments against
+  the original text. NAPCore checks permissions before calling the service.
+  Results go to the host. There is no second provider call.
+- Submit and cancel on the main thread. A new query supersedes the prior
+  one. The deadline is 15 seconds. Cancel on sign-out or account change
+  and discard stale UI updates. Cancellation cannot undo a dispatched
+  read. See the [demo controller](examples/ios/main.m) for an example.
+
 ## Speak a query on iOS
 
 On a device with on-device Mandarin recognition, tap **语音查询**, grant
@@ -165,6 +210,7 @@ Tested with Xcode 26.1.1.
 | --- | --- |
 | `capabilities.json` | Shared input to the Rust generator |
 | `NAPGenerated.h` | Objective-C protocol and static registration helpers |
+| `NAPAITools.h` | Local mapping from tool names to authorized read-only capability declarations |
 | `tools.json` | Tool descriptions with strict input and output schemas |
 | `NAPIntents.swift` | System actions that call the app's PilotIntentHost |
 
