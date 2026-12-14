@@ -1,0 +1,13 @@
+{
+  "specVersion": 1,
+  "capabilities": [{
+    "id": "shipment.lookup",
+    "version": 1,
+    "title": "查询物流",
+    "effect": "read",
+    "sources": ["app"],
+    "input": { "keyword": "string", "period": "string" },
+    "output": { "status": "string" },
+    "binding": "lookupShipment"
+  }]
+}
