@@ -1,0 +1,44 @@
+name: SDK checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          cargo --version
+          pod --version
+      - name: Check generator and run native tests
+        run: |
+          cargo fmt --manifest-path tools/nap-gen/Cargo.toml --check
+          cargo clippy --locked --manifest-path tools/nap-gen/Cargo.toml --all-targets -- -D warnings
+          ./scripts/test.sh
+      - name: Build the two package consumers
+        run: |
+          for scheme in SwiftDemo ObjectiveCDemo; do
+            xcodebuild -quiet -project examples/QuickStart/QuickStart.xcodeproj \
+              -scheme "$scheme" -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath .build/quick build
+          done
+      - name: Build the full demo without signing
+        run: |
+          xcodebuild -quiet -project examples/ios/PilotDemo.xcodeproj -scheme PilotDemo \
+            -destination 'generic/platform=iOS' -configuration Release \
+            -derivedDataPath .build/release CODE_SIGNING_ALLOWED=NO build
+      - name: Validate CocoaPods integration
+        run: pod lib lint NativeAIPilot.podspec --platforms=ios --skip-tests
