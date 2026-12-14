@@ -6,10 +6,15 @@ let package = Package(
     platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
         .library(name: "NAPCore", targets: ["NAPCore"]),
-        .library(name: "PilotNLU", targets: ["PilotNLU"])
+        .library(name: "PilotNLU", targets: ["PilotNLU"]),
+        .library(name: "PilotSpeech", targets: ["PilotSpeech"])
     ],
     targets: [
         .target(name: "NAPCore", path: "sdk/ios/NAPCore"),
-        .target(name: "PilotNLU", path: "sdk/ios/PilotNLU")
+        .target(name: "PilotNLU", path: "sdk/ios/PilotNLU"),
+        .target(name: "PilotSpeech", path: "sdk/ios/PilotSpeech", linkerSettings: [
+            .linkedFramework("Speech", .when(platforms: [.iOS])),
+            .linkedFramework("AVFoundation", .when(platforms: [.iOS]))
+        ])
     ]
 )

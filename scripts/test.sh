@@ -15,6 +15,9 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation
   tests/LanguageTests.m -o "$build/language"
 "$build/language"
 swift build
+# The speech implementation is iOS-only and excluded from the host build.
+xcrun --sdk iphoneos clang -target arm64-apple-ios15.0 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+  -fobjc-arc -fmodules -Wall -Werror -fsyntax-only -I sdk/ios/PilotSpeech/include sdk/ios/PilotSpeech/PilotSpeech.m
 scripts/generate.sh "$build/swift" tests/SwiftShipment.swift SwiftShipment
 for file in capabilities.json tools.json NAPGenerated.h NAPIntents.swift; do
   cmp "$build/$file" "$build/swift/$file"

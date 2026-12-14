@@ -28,6 +28,45 @@ and run the PilotDemo scheme.
    multiple matches or 键盘 for no match. The login switch uses local demo
    preferences. Production apps must check their own session and permissions.
 
+## Speak a query on iOS
+
+On a device with on-device Mandarin recognition, tap **语音查询**, grant
+speech and microphone access, and wait for **请说话**. Say “上个月买的耳机到哪了？”
+and tap **结束并查询**. The demo sends only a final transcript through the
+same parser and authorization checks as a typed query. **取消** or moving
+the demo into the background discards the session. If recognition is
+unavailable, use the text field.
+
+Link **PilotSpeech** separately for iOS 15+. Add user-facing explanations
+for `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`
+to the host Info.plist. Keep one strong reference to a fresh session per
+utterance. Use the main thread for all calls.
+
+```objc
+@import PilotSpeech;
+
+self.speech = [[PilotSpeech alloc] initWithLocale:[NSLocale localeWithLocaleIdentifier:@"zh-CN"]];
+__weak typeof(self) weakSelf = self;
+[self.speech startWithReady:^{
+    [weakSelf showRecordingUI];
+} completion:^(NSString *text, NSError *error) {
+    weakSelf.speech = nil;
+    if (error) [weakSelf showSpeechError:error];
+    else [weakSelf submitQuery:text];
+}];
+```
+
+Call `finish` to end recording or `cancel` to discard it without a callback.
+Capture stops after 12 seconds at most, with up to 5 seconds for a final
+result. The host must grant exclusive use of the audio session during
+capture. The module deactivates it and restores the previous category,
+mode and options. The host manages resuming any previous playback.
+
+Recognition requires on-device support for the selected locale. There is
+no server fallback. The SDK does not save audio or transcripts. Simulator
+UI tests inject results and errors. Check microphone input, permission
+prompts, interruption and offline recognition on a physical device.
+
 ## Parse text offline
 
 Link the optional **PilotNLU** Swift package product to match text against

@@ -14,6 +14,7 @@
 		777A32B72B6A02C408137DBF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E6213C99E888031194911BAA /* Foundation.framework */; };
 		96BD7C9BD531920729439AEC /* NAPCore.m in Sources */ = {isa = PBXBuildFile; fileRef = 7965A7135D34DDF01FD2055A /* NAPCore.m */; };
 		6C4ADAD1473BC2BD1CFA9911 /* PilotNLU.m in Sources */ = {isa = PBXBuildFile; fileRef = B216A89F3B980CA737BEA662 /* PilotNLU.m */; };
+		7C4ADAD1473BC2BD1CFA9911 /* PilotSpeech.m in Sources */ = {isa = PBXBuildFile; fileRef = C216A89F3B980CA737BEA662 /* PilotSpeech.m */; };
 		AB71451005E802AF857B29FE /* ShipmentService.m in Sources */ = {isa = PBXBuildFile; fileRef = DDBE6617F76DD54F8E606147 /* ShipmentService.m */; };
 		E0801698B6D7775EB5E2882F /* NAPIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51428645EDD85CDD7E13FC2F /* NAPIntents.swift */; };
 /* End PBXBuildFile section */
@@ -31,12 +32,14 @@
 /* Begin PBXFileReference section */
 		0EAAD8D6C374C52AA7B99008 /* NAPCore.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = NAPCore.h; path = ../../sdk/ios/NAPCore/include/NAPCore.h; sourceTree = "<group>"; };
 		960DFAF78DBDA9420047AE12 /* PilotNLU.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = PilotNLU.h; path = ../../sdk/ios/PilotNLU/include/PilotNLU.h; sourceTree = "<group>"; };
+		970DFAF78DBDA9420047AE12 /* PilotSpeech.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = PilotSpeech.h; path = ../../sdk/ios/PilotSpeech/include/PilotSpeech.h; sourceTree = "<group>"; };
 		3B269DF355951A7FD874E24C /* ShipmentService.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ShipmentService.h; sourceTree = "<group>"; };
 		5B269DF355951A7FD874E27C /* ShipmentLanguage.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ShipmentLanguage.h; sourceTree = "<group>"; };
 		51428645EDD85CDD7E13FC2F /* NAPIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NAPIntents.swift; sourceTree = DERIVED_FILE_DIR; };
 		606BD5EC54F32F87B9D91625 /* PilotDemoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PilotDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7965A7135D34DDF01FD2055A /* NAPCore.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = NAPCore.m; path = ../../sdk/ios/NAPCore/NAPCore.m; sourceTree = "<group>"; };
 		B216A89F3B980CA737BEA662 /* PilotNLU.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = PilotNLU.m; path = ../../sdk/ios/PilotNLU/PilotNLU.m; sourceTree = "<group>"; };
+		C216A89F3B980CA737BEA662 /* PilotSpeech.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = PilotSpeech.m; path = ../../sdk/ios/PilotSpeech/PilotSpeech.m; sourceTree = "<group>"; };
 		A94DB9FAA488FAD6D007BA55 /* main.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		AD218A6030F5C515B13A089D /* PilotDemoUITests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = PilotDemoUITests.m; sourceTree = "<group>"; };
 		B2B843A498B3B41C10651EB0 /* IntentBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = IntentBridge.h; sourceTree = "<group>"; };
@@ -92,10 +95,12 @@
 				DDBE6617F76DD54F8E606147 /* ShipmentService.m */,
 				7965A7135D34DDF01FD2055A /* NAPCore.m */,
 				B216A89F3B980CA737BEA662 /* PilotNLU.m */,
+				C216A89F3B980CA737BEA662 /* PilotSpeech.m */,
 				3B269DF355951A7FD874E24C /* ShipmentService.h */,
 				5B269DF355951A7FD874E27C /* ShipmentLanguage.h */,
 				0EAAD8D6C374C52AA7B99008 /* NAPCore.h */,
 				960DFAF78DBDA9420047AE12 /* PilotNLU.h */,
+				970DFAF78DBDA9420047AE12 /* PilotSpeech.h */,
 				AD218A6030F5C515B13A089D /* PilotDemoUITests.m */,
 				B2B843A498B3B41C10651EB0 /* IntentBridge.h */,
 				D723AB6DA0F4BC0A6737EAB7 /* PilotIntentHost.swift */,
@@ -232,6 +237,7 @@
 				AB71451005E802AF857B29FE /* ShipmentService.m in Sources */,
 				96BD7C9BD531920729439AEC /* NAPCore.m in Sources */,
 				6C4ADAD1473BC2BD1CFA9911 /* PilotNLU.m in Sources */,
+				7C4ADAD1473BC2BD1CFA9911 /* PilotSpeech.m in Sources */,
 				659909C2FB52F0A29C16A9E3 /* PilotIntentHost.swift in Sources */,
 				E0801698B6D7775EB5E2882F /* NAPIntents.swift in Sources */,
 			);
@@ -352,9 +358,12 @@
 				HEADER_SEARCH_PATHS = (
 					"\"$(SRCROOT)/../../sdk/ios/NAPCore/include\"",
 					"\"$(SRCROOT)/../../sdk/ios/PilotNLU/include\"",
+					"\"$(SRCROOT)/../../sdk/ios/PilotSpeech/include\"",
 					"\"$(DERIVED_FILE_DIR)\"",
 				);
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "点击语音查询后，使用麦克风录入物流问题。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在设备上将语音转为文字，用于查询模拟订单。";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = org.nativeaipilot.demo;
@@ -437,9 +446,12 @@
 				HEADER_SEARCH_PATHS = (
 					"\"$(SRCROOT)/../../sdk/ios/NAPCore/include\"",
 					"\"$(SRCROOT)/../../sdk/ios/PilotNLU/include\"",
+					"\"$(SRCROOT)/../../sdk/ios/PilotSpeech/include\"",
 					"\"$(DERIVED_FILE_DIR)\"",
 				);
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "点击语音查询后，使用麦克风录入物流问题。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在设备上将语音转为文字，用于查询模拟订单。";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = org.nativeaipilot.demo;

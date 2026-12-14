@@ -1,6 +1,34 @@
 #import <UIKit/UIKit.h>
 #import "ShipmentService.h"
 #import "ShipmentLanguage.h"
+#import "PilotSpeech.h"
+
+#if DEBUG && TARGET_OS_SIMULATOR
+// Exercise the real completion gate without requesting microphone access in UI tests.
+@interface PilotSpeech (Fixture)
+- (void)didStart;
+- (void)resolve:(NSString *)text code:(NAPSpeechError)code;
+@end
+@interface FixtureSpeech : PilotSpeech
+@end
+@implementation FixtureSpeech
+- (void)requestAccess {
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-FixtureDenied"])
+        [self resolve:nil code:NAPSpeechPermissionDenied];
+    else [self didStart];
+}
+- (void)finish {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self resolve:@"上个月买的鼠标到哪了？" code:NAPSpeechNoResult];
+        [self resolve:@"上个月的耳机物流" code:NAPSpeechNoResult];
+    });
+}
+- (void)cancel {
+    [super cancel];
+    [self resolve:@"上个月的耳机物流" code:NAPSpeechNoResult];
+}
+@end
+#endif
 
 static UILabel *Label(NSString *text, UIFontTextStyle style, UIColor *color) {
     UILabel *label = [UILabel new];
@@ -33,6 +61,10 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     NAPPilot *_pilot;
     PilotNLU *_language;
     UITextField *_query;
+    PilotSpeech *_speech;
+    UIButton *_voice;
+    UIButton *_cancel;
+    UIButton *_lookup;
     UILabel *_parsed;
     ShipmentService *_orders;
     UISwitch *_signedIn;
@@ -92,6 +124,22 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
     button.accessibilityIdentifier = @"lookup";
     [button addTarget:self action:@selector(lookup) forControlEvents:UIControlEventTouchUpInside];
+    _lookup = button;
+    _voice = [UIButton buttonWithConfiguration:UIButtonConfiguration.tintedButtonConfiguration primaryAction:nil];
+    _voice.accessibilityIdentifier = @"voice";
+    [_voice setImage:[UIImage systemImageNamed:@"mic.fill"] forState:UIControlStateNormal];
+    [_voice setTitle:@" 语音查询" forState:UIControlStateNormal];
+    [_voice addTarget:self action:@selector(toggleVoice) forControlEvents:UIControlEventTouchUpInside];
+    _cancel = [UIButton buttonWithType:UIButtonTypeSystem];
+    _cancel.accessibilityIdentifier = @"cancelVoice";
+    [_cancel setTitle:@"取消" forState:UIControlStateNormal];
+    _cancel.hidden = YES;
+    [_cancel addTarget:self action:@selector(cancelVoice) forControlEvents:UIControlEventTouchUpInside];
+    UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[button, _voice, _cancel]];
+    actions.spacing = 8;
+    actions.distribution = UIStackViewDistributionFillEqually;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(backgrounded:)
+        name:UIApplicationDidEnterBackgroundNotification object:nil];
     _result = Label(@"", UIFontTextStyleTitle2, UIColor.labelColor);
     _result.accessibilityIdentifier = @"result";
     _count = Label(@"", UIFontTextStyleFootnote, UIColor.secondaryLabelColor);
@@ -103,7 +151,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
         Label(@"NativeAIPilot   /   OC Demo", UIFontTextStyleHeadline, self.view.tintColor),
         Label(@"物流查询", UIFontTextStyleLargeTitle, UIColor.labelColor),
         Label(@"离线解析  ·  模拟订单", UIFontTextStyleBody, UIColor.secondaryLabelColor),
-        _query, button, receipt, controls,
+        _query, actions, receipt, controls,
         Label(@"关闭模拟登录后再次查询，检查业务调用次数是否保持不变。", UIFontTextStyleFootnote, UIColor.secondaryLabelColor)
     ], NO);
     content.spacing = 20;
@@ -123,6 +171,72 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
         [content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:24],
         [content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-24]
     ]];
+}
+
+- (void)backgrounded:(NSNotification *)notification {
+    if (_speech) [self cancelVoice];
+}
+
+- (void)endVoice {
+    _speech = nil;
+    _voice.enabled = _lookup.enabled = _query.enabled = _signedIn.enabled = _status.enabled = YES;
+    _lookup.hidden = NO;
+    _cancel.hidden = YES;
+    [_voice setTitle:@" 语音查询" forState:UIControlStateNormal];
+}
+
+- (void)cancelVoice {
+    [_speech cancel];
+    [self endVoice];
+    [self resetResult];
+}
+
+- (void)toggleVoice {
+    if (_speech) {
+        _voice.enabled = NO;
+        _result.text = @"正在识别…";
+        [_speech finish];
+        return;
+    }
+    [_query resignFirstResponder];
+    Class sessionClass = PilotSpeech.class;
+#if DEBUG && TARGET_OS_SIMULATOR
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-FixtureSpeech"]) sessionClass = FixtureSpeech.class;
+#endif
+    _speech = [[sessionClass alloc] initWithLocale:[NSLocale localeWithLocaleIdentifier:@"zh-CN"]];
+    _voice.enabled = _lookup.enabled = _query.enabled = _signedIn.enabled = _status.enabled = NO;
+    _lookup.hidden = YES;
+    _cancel.hidden = NO;
+    _parsed.text = @"仅在设备上识别普通话";
+    _result.textColor = UIColor.secondaryLabelColor;
+    _result.text = @"正在准备麦克风…";
+    __weak typeof(self) weakSelf = self;
+    [_speech startWithReady:^{
+        DemoController *controller = weakSelf;
+        if (!controller) return;
+        controller->_voice.enabled = YES;
+        [controller->_voice setTitle:@" 结束并查询" forState:UIControlStateNormal];
+        controller->_result.text = @"请说话，说完点结束并查询";
+    } completion:^(NSString *text, NSError *error) {
+        [weakSelf handleTranscript:text error:error];
+    }];
+}
+
+- (void)handleTranscript:(NSString *)text error:(NSError *)error {
+    [self endVoice];
+    if (text.length && !error) {
+        _query.text = text;
+        [self lookup];
+        return;
+    }
+    _parsed.text = @"可继续使用文字查询";
+    switch (error.code) {
+        case NAPSpeechPermissionDenied: _result.text = @"请在设置中允许麦克风和语音识别"; break;
+        case NAPSpeechUnavailable: _result.text = @"设备端中文识别暂不可用"; break;
+        case NAPSpeechAudioFailure: _result.text = @"麦克风暂不可用"; break;
+        case NAPSpeechInterrupted: _result.text = @"录音已中断"; break;
+        default: _result.text = @"没有听清，请重试"; break;
+    }
 }
 
 - (BOOL)isSignedIn { return _signedIn.isOn; }
