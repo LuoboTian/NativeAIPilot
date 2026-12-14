@@ -5,6 +5,18 @@ The Git tag, Swift package version and podspec use the same version without
 a leading `v`. Pin an exact prerelease while the API is evolving.
 Each release lists integration changes and any required migration steps.
 
+## 0.1.0-alpha.2 — 2026-12-14
+
+- Add NAPPlugin for Swift package and Xcode targets. A Swift documentation
+  directive generates registration helpers, AI tool metadata and optional
+  App Intents using the host Swift toolchain.
+- Add PluginDemo for iOS and a macOS command-line integration example.
+- Test catalog parity with nap-gen, removal of old declarations, invalid
+  method signatures and tool name collisions.
+
+Opt in per Swift target. Existing runtime API, Objective-C generation
+scripts and manual registration continue to work without migration.
+
 ## 0.1.0-alpha.1 — 2026-12-14
 
 First public preview. No migration is required.

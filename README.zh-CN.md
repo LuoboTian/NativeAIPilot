@@ -5,7 +5,7 @@
 将 App 已有的只读方法注册为原生能力，让按钮、快捷指令和 AI 助手复用同一套业务逻辑。
 宿主决定向各入口公开哪些能力，在执行前检查权限，并控制结果如何展示。
 
-**0.1.0-alpha.1** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
+**0.1.0-alpha.2** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
 
 ## 先运行一个最小示例
 
@@ -20,7 +20,7 @@
 
 在 Xcode 选择 **File → Add Package Dependencies**，输入
 `https://github.com/LuoboTian/NativeAIPilot.git`，选择 **Exact Version**，
-填入 `0.1.0-alpha.1`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
+填入 `0.1.0-alpha.2`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
 
 | Swift Package 产品 | CocoaPods 子模块 | 用途 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.1'
+    :tag => '0.1.0-alpha.2'
 ```
 
 ### Objective-C 示例
@@ -61,6 +61,35 @@ if ([pilot registerCapabilities:@[echo] error:&error]) {
 
 Swift 写法见 [Swift 示例](README.md#swift-example)。实际应用应在会话内持有 pilot，
 只注册一次。授权回调要检查当前用户权限，业务服务还要校验资源归属。
+
+## Swift 自动生成插件
+
+在 Xcode 给 Swift 目标链接 NAPCore，并在 **Build Phases → Run Build Tool Plug-ins**
+添加 **NAPPlugin**。首次构建时请核对插件来源。插件使用完整 Xcode 提供的 Swift 工具链，
+无需单独安装 Cargo、Rust 或 Python。
+
+```swift
+import NAPCore
+
+final class MessageService {
+    /// @NAP demo.echo|回显消息|text|text|app,ai
+    func nap_echo(_ input: [String: String], completion: @escaping NAPCompletion) {
+        completion(input, nil)
+    }
+}
+
+let pilot = NAPPilot(authorizer: { $0 == "demo.echo" })
+try NAPBindings.install(on: pilot, service: MessageService())
+```
+
+声明从左到右依次是能力 ID、标题、输入字段、输出字段和允许的入口。字段或入口有多项时用逗号分隔。
+插件读取文档注释，生成注册代码和 `NAPBindings.tools`。宿主显式安装服务，并在执行时鉴权。
+AI 入口使用独立的 pilot，安装时传入 `source: .ai`。增加 `appIntent` 后还需由宿主实现
+`PilotIntentHost.run`。每个目标只能有一个快捷指令提供者。
+
+在 QuickStart.xcodeproj 选择 [PluginDemo](examples/QuickStart/Plugin/PluginDemo.swift)
+查看完整示例。命令行可以运行 `swift run --package-path examples/PluginDemo PluginDemo`。
+当前插件面向 Swift 目标，Objective-C 和 CocoaPods 仍可手动注册，原有声明提取脚本继续保留。
 
 ## 体验语音、追问与智能查询
 

@@ -6,7 +6,7 @@ Give AI the ability to use native apps. Register a read-only action once,
 then call it from your own UI, an App Intent or a model-assisted workflow.
 Your app decides which actions are visible, who may run them and what to show.
 
-**0.1.0-alpha.1** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
+**0.1.0-alpha.2** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
 
 ## Run a native action
 
@@ -20,7 +20,7 @@ local NAPCore package. No credentials, model, Rust or Python are required.
 
 In Xcode, choose **File → Add Package Dependencies**. Enter
 `https://github.com/LuoboTian/NativeAIPilot.git`, select **Exact Version**
-`0.1.0-alpha.1` and link **NAPCore**. Start with the core and add only
+`0.1.0-alpha.2` and link **NAPCore**. Start with the core and add only
 the products you need.
 
 | Swift package product | CocoaPods subspec | Purpose |
@@ -38,7 +38,7 @@ This release is distributed directly from Git. The pod module is
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.1'
+    :tag => '0.1.0-alpha.2'
 ```
 
 ### Swift example
@@ -61,6 +61,33 @@ func echo(_ text: String) async throws -> String? {
 For Objective-C, see the [registration example](docs/integration.md#use-napcore).
 In an app, keep the pilot for the session and register once. Use the host's
 live permissions in the authorizer and verify resource ownership in the service.
+
+## Generate bindings in a Swift target
+
+Link NAPCore and add **NAPPlugin** to the target's **Run Build Tool Plug-ins**
+phase in Xcode. See [PluginDemo](examples/QuickStart/Plugin/PluginDemo.swift)
+in QuickStart.xcodeproj or run `swift run --package-path examples/PluginDemo PluginDemo`
+on a Mac with full Xcode. The plugin uses the host Swift toolchain and
+requires no separate Rust or Python installation.
+
+```swift
+import NAPCore
+
+final class MessageService {
+    /// @NAP demo.echo|Echo a message|text|text|app,ai
+    func nap_echo(_ input: [String: String], completion: @escaping NAPCompletion) {
+        completion(input, nil)
+    }
+}
+
+let pilot = NAPPilot(authorizer: { $0 == "demo.echo" })
+try NAPBindings.install(on: pilot, service: MessageService())
+```
+
+The declaration is a build-time documentation directive. The plugin generates
+registration helpers and a local tool catalog. An optional `appIntent` source
+also generates an App Intent and shortcut. The host still chooses the registry,
+provides the service and authorizes each call. [Plugin setup and limitations](docs/integration.md#swift-build-tool-plugin)
 
 ## Try the full demo
 

@@ -8,8 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		0877E0205C325FE68262474A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4019913547EF2B45F8C97A6D /* Foundation.framework */; };
+		1AE03F85DCFB0BD8F29EB299 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4019913547EF2B45F8C97A6D /* Foundation.framework */; };
 		57FFE1D672C6A9F63641E642 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4019913547EF2B45F8C97A6D /* Foundation.framework */; };
 		5A96447DB3E4914F36263AC7 /* NAPCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7F326D1545630B8C8F262382 /* NAPCore */; };
+		61C908E6D218D1C025A4120E /* NAPCore in Frameworks */ = {isa = PBXBuildFile; productRef = 293165974BDBF97F08C42F7B /* NAPCore */; };
+		DA83126C70764E205BB64544 /* PluginDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3A67C9840B01E2E85FE3EBA /* PluginDemo.swift */; };
 		E1D1B3446270723E88389FD0 /* NAPCore in Frameworks */ = {isa = PBXBuildFile; productRef = 38111710433A31B86B16E3C0 /* NAPCore */; };
 		F88CE45607AFAE0ABC3D6104 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 1FE52278100699EFCEBB5715 /* main.m */; };
 		F90C17C77E359EE8455009B4 /* QuickStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9A14CFDA4C8567C00C42982 /* QuickStart.swift */; };
@@ -19,11 +22,22 @@
 		1FE52278100699EFCEBB5715 /* main.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = main.m; path = ObjectiveC/main.m; sourceTree = "<group>"; };
 		2A0CE5422363D4BDBB44FB41 /* ObjectiveCDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ObjectiveCDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4019913547EF2B45F8C97A6D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		D0EF9C66F387BFE15A5E5BC1 /* PluginDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PluginDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DA72FB12EC0C284C2215047B /* SwiftDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3A67C9840B01E2E85FE3EBA /* PluginDemo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PluginDemo.swift; path = Plugin/PluginDemo.swift; sourceTree = "<group>"; };
 		E9A14CFDA4C8567C00C42982 /* QuickStart.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuickStart.swift; path = Swift/QuickStart.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		7D8723A1D1F03D7451384205 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1AE03F85DCFB0BD8F29EB299 /* Foundation.framework in Frameworks */,
+				61C908E6D218D1C025A4120E /* NAPCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BFF56F55EF073D0487A29D32 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -68,6 +82,7 @@
 				791A7ABF124546AA1B1FEE76 /* Frameworks */,
 				E9A14CFDA4C8567C00C42982 /* QuickStart.swift */,
 				1FE52278100699EFCEBB5715 /* main.m */,
+				E3A67C9840B01E2E85FE3EBA /* PluginDemo.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -76,6 +91,7 @@
 			children = (
 				DA72FB12EC0C284C2215047B /* SwiftDemo.app */,
 				2A0CE5422363D4BDBB44FB41 /* ObjectiveCDemo.app */,
+				D0EF9C66F387BFE15A5E5BC1 /* PluginDemo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -101,6 +117,27 @@
 			);
 			productName = SwiftDemo;
 			productReference = DA72FB12EC0C284C2215047B /* SwiftDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+		772C35C1C53C218DAF8C7C1A /* PluginDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6F0850EAACCFB614CF762E2 /* Build configuration list for PBXNativeTarget "PluginDemo" */;
+			buildPhases = (
+				38D0ADC50ADAB7701BA25229 /* Sources */,
+				7D8723A1D1F03D7451384205 /* Frameworks */,
+				63CE21A0E8EB9704B5FC71E9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				751B766A67530E68EA0DA510 /* PBXTargetDependency */,
+			);
+			name = PluginDemo;
+			packageProductDependencies = (
+				293165974BDBF97F08C42F7B /* NAPCore */,
+			);
+			productName = PluginDemo;
+			productReference = D0EF9C66F387BFE15A5E5BC1 /* PluginDemo.app */;
 			productType = "com.apple.product-type.application";
 		};
 		DAB52EBF1382134D9BEF30A1 /* ObjectiveCDemo */ = {
@@ -152,11 +189,19 @@
 			targets = (
 				73B8851340DD6C6255FC17BD /* SwiftDemo */,
 				DAB52EBF1382134D9BEF30A1 /* ObjectiveCDemo */,
+				772C35C1C53C218DAF8C7C1A /* PluginDemo */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		63CE21A0E8EB9704B5FC71E9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9200E539CF4A1D16FA696615 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -182,6 +227,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		38D0ADC50ADAB7701BA25229 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA83126C70764E205BB64544 /* PluginDemo.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		39D32577E9743C36564CA8E9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -191,6 +244,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		751B766A67530E68EA0DA510 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = 716290078B14DE65EC9734D3 /* plugin:NAPPlugin */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		08E516A2D56838FCA9B5CD71 /* Release */ = {
@@ -233,6 +293,24 @@
 			};
 			name = Release;
 		};
+		1CE01AA7EDD99EA0E49EF36B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.nativeaipilot.quickstart.Plugin;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		417318123C49EF9D55322169 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -251,6 +329,25 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		7C0E653F9F812CB55D2D20A8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.nativeaipilot.quickstart.Plugin;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
 		8C3D0CC7764EEA687399AD08 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -416,6 +513,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F6F0850EAACCFB614CF762E2 /* Build configuration list for PBXNativeTarget "PluginDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7C0E653F9F812CB55D2D20A8 /* Release */,
+				1CE01AA7EDD99EA0E49EF36B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -426,10 +532,19 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		293165974BDBF97F08C42F7B /* NAPCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 75A3A59E7DEA4CC34EF9254D /* XCLocalSwiftPackageReference ".." */;
+			productName = NAPCore;
+		};
 		38111710433A31B86B16E3C0 /* NAPCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 75A3A59E7DEA4CC34EF9254D /* XCLocalSwiftPackageReference ".." */;
 			productName = NAPCore;
+		};
+		716290078B14DE65EC9734D3 /* plugin:NAPPlugin */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = "plugin:NAPPlugin";
 		};
 		7F326D1545630B8C8F262382 /* NAPCore */ = {
 			isa = XCSwiftPackageProductDependency;

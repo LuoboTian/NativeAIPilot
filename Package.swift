@@ -5,6 +5,7 @@ let package = Package(
     name: "NativeAIPilot",
     platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
+        .plugin(name: "NAPPlugin", targets: ["NAPPlugin"]),
         .library(name: "NAPCore", targets: ["NAPCore"]),
         .library(name: "PilotAI", targets: ["PilotAI"]),
         .library(name: "PilotChat", targets: ["PilotChat"]),
@@ -12,6 +13,7 @@ let package = Package(
         .library(name: "PilotSpeech", targets: ["PilotSpeech"])
     ],
     targets: [
+        .plugin(name: "NAPPlugin", capability: .buildTool()),
         .target(name: "NAPCore", path: "sdk/ios/NAPCore"),
         .target(name: "PilotAI", dependencies: ["NAPCore"], path: "sdk/ios/PilotAI"),
         .target(name: "PilotChat", dependencies: ["PilotAI"], path: "sdk/ios/PilotChat"),

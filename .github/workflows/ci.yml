@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Toolchain
@@ -28,13 +28,14 @@ jobs:
           cargo fmt --manifest-path tools/nap-gen/Cargo.toml --check
           cargo clippy --locked --manifest-path tools/nap-gen/Cargo.toml --all-targets -- -D warnings
           ./scripts/test.sh
-      - name: Build the two package consumers
+      - name: Build the package consumers and check generated App Intents
         run: |
-          for scheme in SwiftDemo ObjectiveCDemo; do
+          for scheme in SwiftDemo ObjectiveCDemo PluginDemo; do
             xcodebuild -quiet -project examples/QuickStart/QuickStart.xcodeproj \
               -scheme "$scheme" -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath .build/quick build
           done
+          grep -aq NAP_studio_status_Intent .build/quick/Build/Products/Debug-iphonesimulator/PluginDemo.app/Metadata.appintents/extract.actionsdata
       - name: Build the full demo without signing
         run: |
           xcodebuild -quiet -project examples/ios/PilotDemo.xcodeproj -scheme PilotDemo \

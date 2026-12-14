@@ -256,6 +256,53 @@ The host is responsible for authentication, resource access checks, and
 dispatching UI updates to the main thread. Handlers must finish their work
 by calling the completion block. Only the first response is forwarded.
 
+## Swift build tool plugin
+
+Use **NAPPlugin** with a Swift target built on macOS with full Xcode.
+It runs SwiftSyntax from the active toolchain. Keep Xcode selected for
+command-line tools. No external compiler download or model request is needed.
+For an Xcode app, link NAPCore, then add NAPPlugin to the app target under
+**Build Phases → Run Build Tool Plug-ins**. Review the plugin before enabling it.
+For a Swift package target, use this dependency and target configuration.
+
+```swift
+// Package dependencies
+.package(url: "https://github.com/LuoboTian/NativeAIPilot.git", exact: "0.1.0-alpha.2")
+
+// Target
+.executableTarget(
+    name: "MyApp",
+    dependencies: [.product(name: "NAPCore", package: "NativeAIPilot")],
+    plugins: [.plugin(name: "NAPPlugin", package: "NativeAIPilot")]
+)
+```
+
+Follow the [executable example](../examples/PluginDemo/Sources/PluginDemo/main.swift).
+Put `/// @NAP id|title|inputs|outputs|sources` above an accessible instance method
+on a top-level Swift class. Use the exact signature
+`func nap_name(_ input: [String: String], completion: @escaping NAPCompletion)`.
+Declare comma-separated required string fields. Leave the field list empty
+for a parameterless action. The title cannot contain a pipe. The class and
+method must be visible to another file in the same module. Conditional
+declarations, extensions and nested services are unsupported.
+
+- Call `try NAPBindings.install(on: pilot, service: service)` once per service.
+  Registrations are atomic per service. The default source is `.app`.
+- Keep AI and App Intent registries separate. Pass `source: .ai` or
+  `source: .appIntent` explicitly. Only AI-enabled actions enter the target-wide
+  `NAPBindings.tools` catalog. Filter the catalog with host policy and install
+  all corresponding services before exposing tools.
+- For `appIntent`, implement `PilotIntentHost.run(_:input:)` in the same target
+  to authorize the user and return a safe string. The plugin emits one
+  AppShortcutsProvider. Avoid adding a second provider to that target.
+  See the [SwiftUI example](../examples/QuickStart/Plugin/PluginDemo.swift).
+- The build fails on duplicate flattened names, invalid fields and missing
+  declarations. Remove the plugin from a target when removing its last action.
+  Generated Swift is scoped to the build directory. Do not commit it.
+- Use the Swift plugin or the script pipeline below for a given target.
+  The plugin emits Swift source directly. The script pipeline also exports
+  standalone JSON and Objective-C headers. CocoaPods installs runtime modules.
+
 ## Generate bindings from a service
 
 The demo uses a single declaration on the Objective-C service method.
