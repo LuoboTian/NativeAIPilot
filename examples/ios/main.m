@@ -41,9 +41,9 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.view.tintColor = UIColor.systemIndigoColor;
-    _orders = [ShipmentService new];
+    _orders = ShipmentService.shared;
     _signedIn = [UISwitch new];
-    _signedIn.on = YES;
+    _signedIn.on = ShipmentService.demoSignedIn;
     _signedIn.onTintColor = self.view.tintColor;
     _signedIn.accessibilityIdentifier = @"signedIn";
     [_signedIn addTarget:self action:@selector(resetResult) forControlEvents:UIControlEventValueChanged];
@@ -111,6 +111,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 - (BOOL)isSignedIn { return _signedIn.isOn; }
 
 - (void)resetResult {
+    ShipmentService.demoSignedIn = _signedIn.isOn;
     _result.text = @"等待查询";
     _result.textColor = UIColor.secondaryLabelColor;
     [self updateCount];
@@ -136,6 +137,7 @@ static UIStackView *Stack(NSArray<UIView *> *views, BOOL card) {
 @end
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-ResetDemoLogin"]) ShipmentService.demoSignedIn = YES;
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [DemoController new];
     [self.window makeKeyAndVisible];

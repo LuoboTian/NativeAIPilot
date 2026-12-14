@@ -10,3 +10,29 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -framework Foundation
   examples/ios/ShipmentService.m tests/CoreTests.m -o "$build/tests"
 "$build/tests"
 swift build
+scripts/generate.sh "$build/swift" tests/SwiftShipment.swift SwiftShipment
+for file in capabilities.json tools.json NAPGenerated.h NAPIntents.swift; do
+  cmp "$build/$file" "$build/swift/$file"
+done
+for file in sdk/ios/NAPCore/NAPCore.m examples/ios/ShipmentService.m; do
+  xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Werror -I sdk/ios/NAPCore/include \
+    -I "$build" -c "$file" -o "$build/$(basename "$file").o"
+done
+xcrun swiftc -I "$build/swift" -I sdk/ios/NAPCore/include -import-objc-header examples/ios/IntentBridge.h \
+  examples/ios/PilotIntentHost.swift "$build/swift/NAPIntents.swift" tests/SwiftShipment.swift \
+  tests/AdapterTests.swift "$build"/*.o -o "$build/adapters"
+"$build/adapters"
+# The original JSON fixture remains a compatibility test, not a demo input.
+cargo run --quiet --locked --manifest-path tools/nap-gen/Cargo.toml -- fixtures/shipment.json "$build/Local.h" --adapters
+python3 - "$build" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+assert json.loads((root / 'tools.json').read_text()) == []
+assert 'AppIntent' not in (root / 'NAPIntents.swift').read_text()
+PY
+sed 's/(NAPFields \*)input/(NSString *)input/' examples/ios/ShipmentService.h > "$build/Bad.h"
+if scripts/generate.sh "$build/bad" "$build/Bad.h" ShipmentService 2>"$build/error"; then
+  echo "Invalid method was accepted" >&2
+  exit 1
+fi
+grep -q 'expected - (void)nap_name' "$build/error"

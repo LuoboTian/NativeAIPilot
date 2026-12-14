@@ -1,12 +1,13 @@
 # NativeAIPilot
 
 Register native app actions and call them through a small Objective-C SDK.
-This first iOS demo runs locally with sample orders. It needs no account,
+The iOS demo runs locally with sample orders and a generated App Intent. It needs no account,
 model service, or network connection at runtime.
 
 ## Run the demo
 
-Use macOS with Xcode, an installed iPhone simulator, Python 3 and Cargo.
+Use macOS with full Xcode, an installed iPhone simulator, Python 3 and Cargo.
+The core supports iOS 15+. The demo shortcut requires iOS 16+.
 The first build may download Rust dependencies.
 
 ```sh
@@ -20,7 +21,11 @@ and run the PilotDemo scheme.
 1. Tap **查询物流** to retrieve the sample shipment.
 2. Select **已签收** and query again. The status changes to match the local order.
 3. Turn off **模拟登录** and retry. The app asks you to sign in and the service
-   call count stays at two.
+   call count stays at two. Turn it back on before trying the shortcut.
+4. In Shortcuts, look for PilotDemo → 查询物流. Use 耳机 for keyword and 上个月
+   for period. The shortcut returns only the shipment summary. Try 鼠标 for
+   multiple matches or 键盘 for no match. The login switch uses local demo
+   preferences. Production apps must check their own session and permissions.
 
 ## Use NAPCore
 
@@ -56,26 +61,54 @@ The host is responsible for authentication, resource access checks, and
 dispatching UI updates to the main thread. Handlers must finish their work
 by calling the completion block. Only the first response is forwarded.
 
-## Generate Objective-C bindings
+## Generate bindings from a service
+
+The demo uses a single declaration on the Objective-C service method.
+
+```objc
+- (void)nap_lookupShipment:(NAPFields *)input completion:(NAPCompletion)finish
+    NAP_CAPABILITY("shipment.lookup", "查询物流", "keyword,period", "status", "app,ai,appIntent");
+```
+
+Arguments specify the stable ID, title, required input keys, required output
+keys and allowed entry points. Use `app` alone for an internal action. Opt in
+to `ai` for a tool description and `appIntent` for a Swift intent and shortcut.
+The generator accepts version-one read actions with flat string fields.
 
 ```sh
 ./scripts/generate.sh .build/generated
+./scripts/generate.sh .build/swift-example tests/SwiftShipment.swift SwiftShipment
 ```
 
-The demo build runs this step automatically. The Rust tool reads
-[shipment.json](fixtures/shipment.json) and emits `NAPGenerated.h` with a
-service protocol and a registration function. Implement the protocol as in
-[ShipmentService.m](examples/ios/ShipmentService.m), then call
-`NAPInstallGenerated(pilot, service, &error)` once. The registry retains
-the service through its handlers. Avoid retaining the pilot from that service.
+The [Objective-C sample](examples/ios/ShipmentService.h) uses a Clang
+annotation. The [Swift sample](tests/SwiftShipment.swift) uses a
+`/// @NAP` documentation directive parsed with SwiftSyntax and an Objective-C
+compatible method signature. This is a build-time directive, not a Swift macro.
+The current extractor handles one named class at a time and uses the macOS
+SDK for header parsing. Keep the declaration header Foundation-only. The
+Swift extractor uses the SwiftSyntax modules shipped in Xcode's host toolchain.
+Tested with Xcode 26.1.1.
 
-Version 1 accepts app-local read actions with required string fields.
-Binding names select methods at compile time. The demo links no Rust library.
-Speech input, model integrations, annotation extraction, and remote control
-are outside this release.
+| Output | Purpose |
+| --- | --- |
+| `capabilities.json` | Shared input to the Rust generator |
+| `NAPGenerated.h` | Objective-C protocol and static registration helpers |
+| `tools.json` | Tool descriptions with strict input and output schemas |
+| `NAPIntents.swift` | System actions that call the app's PilotIntentHost |
+
+The Xcode build phase generates these files under Derived Sources. The app
+uses `NAPInstallGenerated`. The [intent bridge](examples/ios/IntentBridge.h)
+uses a separate registry for the appIntent source, even on cold launch.
+Choose the source in trusted host code. Do not accept it from tool arguments.
+Both registries bind the same service. The registry retains handlers, so
+avoid retaining the pilot from the service.
+
+The core and generator emit no model requests. A tool description alone
+cannot execute an action. No Rust library is linked into the app.
 
 ## Tests
 
-Run `./scripts/test.sh` for the generator, native behavior tests and package
-build. For the full UI flow, select an iPhone simulator and use Product →
-Test in the PilotDemo scheme.
+Run `./scripts/test.sh` for Rust tests, native tests, the Swift package build,
+cross-language output comparison and direct invocation of the generated
+intent on macOS. For the UI flow, select an iPhone simulator and run Product →
+Test in the PilotDemo scheme. Test Siri recognition separately on a device.

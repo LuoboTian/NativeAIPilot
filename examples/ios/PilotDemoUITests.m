@@ -6,6 +6,7 @@
 @implementation PilotDemoUITests
 - (void)testQueryAndRevoke {
     XCUIApplication *app = [XCUIApplication new];
+    app.launchArguments = @[@"-ResetDemoLogin"];
     [app launch];
     XCUIElement *lookup = app.buttons[@"lookup"];
     XCTAssertTrue([lookup waitForExistenceWithTimeout:10]);
@@ -18,5 +19,6 @@
     [lookup tap];
     XCTAssertEqualObjects(app.staticTexts[@"result"].label, @"请先登录");
     XCTAssertTrue([app.staticTexts[@"count"].label hasSuffix:@"业务调用 2 次"]);
+    [app.switches[@"signedIn"] tap];
 }
 @end

@@ -48,6 +48,20 @@ int main(void) {
         expect(pilot, @"manual", query, @"已签收", 0);
         NSCAssert(!NAPInstallGenerated(pilot, service, &error) && error.code == NAPErrorDuplicate, @"Duplicate install");
 
+        service.account = @"B";
+        expect(pilot, @"shipment.lookup", query, @"已发货", 0);
+        service.account = @"A";
+        expect(pilot, @"shipment.lookup", @{@"keyword": @"键盘", @"period": @"lastMonth"}, @"未找到订单", 0);
+        expect(pilot, @"shipment.lookup", @{@"keyword": @"鼠标", @"period": @"lastMonth"}, @"找到多笔订单，请进一步指定订单", 0);
+        // One second before January starts in UTC+8 belongs to December.
+        service.today = [NSDate dateWithTimeIntervalSince1970:1736870400];
+        service.records = @[@{@"account": @"A", @"item": @"耳机", @"status": @"跨年",
+                              @"date": [NSDate dateWithTimeIntervalSince1970:1735660799]}];
+        service.calendar.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:8 * 3600];
+        expect(pilot, @"shipment.lookup", query, @"跨年", 0);
+        service.calendar.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:9 * 3600];
+        expect(pilot, @"shipment.lookup", query, @"未找到订单", 0);
+
         __block NAPCompletion pending;
         NAPCapability *delayed = [[NAPCapability alloc] initWithID:@"delayed" title:@"Delayed"
             inputKeys:@[] outputKeys:@[@"status"]
