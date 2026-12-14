@@ -13,11 +13,17 @@
         reply(@{@"kind": @"clarify", @"tool": name, @"missing": @[@"keyword", @"period"]});
         return nil;
     }
+    if ([text isEqual:@"查上个月的物流"]) {
+        reply(@{@"kind": @"clarify", @"tool": name, @"missing": @[@"keyword"]});
+        return nil;
+    }
     NSDictionary *samples = @{
         @"我上月入手的那副耳机，快递送到了吗？": @"耳机",
         @"帮我查一下上个月买的耳机物流": @"耳机",
         @"上个月买的鼠标到哪了？": @"鼠标",
-        @"上月键盘物流": @"键盘"
+        @"上月键盘物流": @"键盘",
+        @"上个月买的耳机到哪了？": @"耳机",
+        @"上个月买的键盘到哪了？": @"键盘"
     };
     NSString *item = samples[text];
     if (item) {
@@ -31,10 +37,15 @@
 @end
 
 NAPAssistant *ShipmentAssistant(ShipmentService *service, NAPAuthorizer authorize) {
+    return ShipmentAssistantWithProvider(service, authorize, [ShipmentFixtureProvider new]);
+}
+
+NAPAssistant *ShipmentAssistantWithProvider(ShipmentService *service, NAPAuthorizer authorize,
+                                            id<NAPModelProvider> provider) {
     NAPPilot *pilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
     if (!NAPInstallForSource(pilot, service, @"ai", NULL)) return nil;
     PilotNLU *language = ShipmentLanguage();
-    return [[NAPAssistant alloc] initWithPilot:pilot tools:NAPGeneratedAITools()
+    NAPAssistant *assistant = [[NAPAssistant alloc] initWithPilot:pilot tools:NAPGeneratedAITools()
         policy:^NSDictionary *(NSString *identifier) {
             if (![identifier isEqual:@"shipment.lookup"] || !authorize(identifier)) return nil;
             return @{@"period": @[@"lastMonth"], @"keyword": @[@"耳机", @"鼠标", @"键盘"]};
@@ -44,5 +55,7 @@ NAPAssistant *ShipmentAssistant(ShipmentService *service, NAPAuthorizer authoriz
                 return [input[@"keyword"] isEqual:@"耳机"];
             NAPCommand *command = [language parse:text];
             return [command.identifier isEqual:identifier] && [command.input isEqual:input];
-        } provider:[ShipmentFixtureProvider new]];
+        } provider:provider];
+    assistant.timeout = 60;
+    return assistant;
 }

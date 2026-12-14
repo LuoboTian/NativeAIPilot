@@ -2,10 +2,15 @@
 
 NSErrorDomain const NAPAIErrorDomain = @"org.nativeaipilot.ai";
 
+NSString *const NAPAIMissingFieldsKey = @"NAPAIMissingFields";
+
 @interface NAPAIRequest : NSObject
 @property (nonatomic, copy) NAPCompletion completion;
 @property (nonatomic, copy) dispatch_block_t stop;
 @property (nonatomic) BOOL consumed;
+@property (nonatomic) BOOL awaitingDecision;
+@property (nonatomic, copy) NAPProposalReview review;
+@property (nonatomic, copy) NSArray<NSString *> *missing;
 @property (nonatomic) NSTimeInterval deadline;
 @end
 @implementation NAPAIRequest
@@ -47,6 +52,7 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
     NAPInputCheck _validate;
     id<NAPModelProvider> _provider;
     NAPAIRequest *_active;
+    NSUInteger _generation;
 }
 
 - (instancetype)initWithPilot:(NAPPilot *)pilot tools:(NSArray<NSDictionary *> *)tools
@@ -58,6 +64,7 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
         _policy = [policy copy];
         _validate = [validate copy];
         _provider = provider;
+        _timeout = 15;
     }
     return self;
 }
@@ -69,9 +76,18 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
     request.completion = nil;
     dispatch_block_t stop = request.stop;
     request.stop = nil;
+    request.review = nil;
+    NSUInteger generation = _generation;
     if (stop) stop();
-    NSError *error = code ? [NSError errorWithDomain:NAPAIErrorDomain code:code userInfo:nil] : nil;
-    dispatch_async(dispatch_get_main_queue(), ^{ completion(output, error); });
+    NSDictionary *details = request.missing ? @{NAPAIMissingFieldsKey: request.missing} : nil;
+    NSError *error = code ? [NSError errorWithDomain:NAPAIErrorDomain code:code userInfo:details] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (generation != self->_generation) {
+            completion(nil, [NSError errorWithDomain:NAPAIErrorDomain code:NAPAICancelled userInfo:nil]);
+        } else {
+            completion(output, error);
+        }
+    });
 }
 
 - (BOOL)current:(NAPAIRequest *)request {
@@ -81,18 +97,30 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
     return NO;
 }
 
+- (void)invalidateSession {
+    NSAssert(NSThread.isMainThread, @"Use the main thread");
+    _generation++;
+    [self cancel];
+}
+
 - (void)cancel {
     NSAssert(NSThread.isMainThread, @"Use the main thread");
     [self finish:_active output:nil code:NAPAICancelled];
 }
 
 - (void)submit:(NSString *)text completion:(NAPCompletion)completion {
+    [self submit:text review:nil completion:completion];
+}
+
+- (void)submit:(NSString *)text review:(NAPProposalReview)review completion:(NAPCompletion)completion {
     NSAssert(NSThread.isMainThread, @"Use the main thread");
     [self cancel];
     NAPAIRequest *request = [NAPAIRequest new];
     _active = request;
     request.completion = completion;
-    request.deadline = NSProcessInfo.processInfo.systemUptime + 15;
+    request.review = review;
+    NSTimeInterval duration = isfinite(_timeout) && _timeout > 0 ? MIN(_timeout, 3600) : 15;
+    request.deadline = NSProcessInfo.processInfo.systemUptime + duration;
     NSString *query = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (!query.length) return [self finish:request output:nil code:NAPAINeedsInput];
     NSMutableDictionary *snapshot = [NSMutableDictionary dictionary];
@@ -110,7 +138,7 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
 
     __weak typeof(self) weakSelf = self;
     __weak NAPAIRequest *pending = request;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [weakSelf finish:pending output:nil code:NAPAITimedOut];
     });
     request.stop = [_provider proposeForText:query tools:[definitions copy] reply:^(NSDictionary *response) {
@@ -143,20 +171,45 @@ static BOOL Accepts(NSDictionary *tool, NSDictionary *arguments) {
             [NSSet setWithArray:missing].count != missing.count ||
             ![[NSSet setWithArray:missing] isSubsetOfSet:[NSSet setWithArray:keys]])
             return [self finish:request output:nil code:NAPAIInvalidReply];
+        request.missing = [[NSArray alloc] initWithArray:missing copyItems:YES];
         return [self finish:request output:nil code:NAPAINeedsInput];
     }
     NSDictionary *entry = binding[@"entry"];
-    NSString *identifier = entry[@"capabilityID"];
     NAPFields *args = reply[@"arguments"];
     if (![kind isEqual:@"call"] || !Accepts(tool, args))
         return [self finish:request output:nil code:NAPAIInvalidReply];
     NAPFields *input = [[NSDictionary alloc] initWithDictionary:args copyItems:YES];
+    [self evaluate:request text:text entry:entry input:input];
+}
+
+- (void)evaluate:(NAPAIRequest *)request text:(NSString *)text
+           entry:(NSDictionary *)entry input:(NAPFields *)input {
+    if (![self current:request]) return;
+    NSString *identifier = entry[@"capabilityID"];
     if (!Accepts(Definition(entry, _policy(identifier)), input))
         return [self finish:request output:nil code:NAPAIDenied];
     if (!_validate(text, identifier, input))
         return [self finish:request output:nil code:NAPAINeedsInput];
     if (![self current:request]) return;
     __weak typeof(self) weakSelf = self;
+    NAPProposalReview review = request.review;
+    if (review) {
+        request.review = nil;
+        request.awaitingDecision = YES;
+        __weak NAPAIRequest *pending = request;
+        review(identifier, input, ^(BOOL approve) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NAPAIRequest *live = pending;
+                NAPAssistant *owner = weakSelf;
+                if (!live.awaitingDecision || ![owner current:live]) return;
+                live.awaitingDecision = NO;
+                if (!approve) return [owner finish:live output:nil code:NAPAICancelled];
+                // Recheck the original proposal against live policy and business rules.
+                [owner evaluate:live text:text entry:entry input:input];
+            });
+        });
+        return;
+    }
     [_pilot execute:identifier input:input completion:^(NAPFields *output, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             NAPAssistant *owner = weakSelf;

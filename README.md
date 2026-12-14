@@ -31,9 +31,14 @@ and run the PilotDemo scheme.
 ## Try PilotAI with a simulated model
 
 Tap **智能查询 · 模拟模型** with the default text, or paste
-**我上月入手的那副耳机，快递送到了吗？**. Change the order status and
-repeat the query to see the native result change. **帮我查物流** asks for
-more information. The [fixture provider](examples/ios/ShipmentAI.m) uses
+**我上月入手的那副耳机，快递送到了吗？**. Review the account, month and
+item, then tap **确认查询**. Switch to **账号 B** to query a different
+sample order. The demo starts with account A on each cold launch.
+
+Tap **试试追问** to start with **帮我查物流**. Choose **上个月** and an
+item. Each choice creates a new, visible query. The service counter stays
+unchanged until approval. Edit the query, switch accounts or tap **取消**
+to discard a pending proposal. The [fixture provider](examples/ios/ShipmentAI.m) uses
 a small set of exact phrases. No model runs and no data leaves the app.
 Typed and spoken queries never fall back to this provider automatically.
 
@@ -50,7 +55,7 @@ NAPPilot *aiPilot = [[NAPPilot alloc] initWithAuthorizer:authorize];
 if (NAPInstallForSource(aiPilot, service, @"ai", &error)) {
     self.assistant = [[NAPAssistant alloc] initWithPilot:aiPilot
         tools:NAPGeneratedAITools() policy:policy validate:validate provider:provider];
-    [self.assistant submit:text completion:completion];
+    [self.assistant submit:text review:review completion:completion];
 }
 ```
 
@@ -63,14 +68,23 @@ if (NAPInstallForSource(aiPilot, service, @"ai", &error)) {
   calls and truncated replies before converting wire data to a dictionary.
   A call looks like `{"kind":"call","tool":"shipment_lookup","arguments":{"keyword":"耳机","period":"lastMonth"}}`.
   A `clarify` reply names a tool and a nonempty `missing` field list.
-  An `unsupported` reply contains only its kind.
+  Read validated names from `error.userInfo[NAPAIMissingFieldsKey]` on
+  `NAPAINeedsInput`. Let the user supply missing details and submit a fresh
+  query. An `unsupported` reply contains only its kind.
 - The assistant checks the proposed call against the visible tools and
   current policy. The host's `validate` block verifies the arguments against
   the original text. NAPCore checks permissions before calling the service.
-  Results go to the host. There is no second provider call.
+  The optional `NAPProposalReview` block receives the identifier, frozen
+  arguments and a decision block. Show the proposal in host UI and invoke
+  `decide(YES)` or `decide(NO)`. Only the first response counts. Approval
+  rechecks policy and validation locally. Results go to the host. Use
+  `submit:completion:` only when the host permits immediate execution.
 - Submit and cancel on the main thread. A new query supersedes the prior
-  one. The deadline is 15 seconds. Cancel on sign-out or account change
-  and discard stale UI updates. Cancellation cannot undo a dispatched
+  one. The shared deadline includes review time and defaults to 15 seconds.
+  The demo sets `timeout` to 60 seconds. Call `invalidateSession` on every
+  sign-out or identity transition, including a switch back to the original
+  account. This cancels pending work and suppresses queued results. Clear
+  previous UI state and dismiss any prompts. Cancellation cannot undo a dispatched
   read. See the [demo controller](examples/ios/main.m) for an example.
 
 ## Speak a query on iOS

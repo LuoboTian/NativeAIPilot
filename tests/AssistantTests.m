@@ -10,7 +10,7 @@
 - (dispatch_block_t)proposeForText:(NSString *)text tools:(NSArray<NSDictionary *> *)tools
                             reply:(NAPModelReply)reply {
     self.calls++;
-    NSCAssert([text isEqual:@"query"] && tools.count == 1, @"Unexpected request");
+    NSCAssert(text.length && tools.count == 1, @"Unexpected request");
     NSDictionary *tool = tools.firstObject;
     NSCAssert(tool.count == 3 && [tool[@"name"] isEqual:@"shipment_lookup"] &&
               tool[@"description"] && !tool[@"capabilityID"] && !tool[@"outputSchema"], @"Leaked metadata");
@@ -18,6 +18,15 @@
     NSCAssert([schema[@"properties"][@"period"][@"enum"] isEqual:@[@"lastMonth"]], @"Missing limit");
     self.respond = reply;
     return ^{ self.cancellations++; };
+}
+@end
+
+@interface SlowShipment : ShipmentService
+@property (nonatomic, copy) NAPCompletion pending;
+@end
+@implementation SlowShipment
+- (void)nap_lookupShipment:(NAPFields *)input completion:(NAPCompletion)finish {
+    self.pending = finish;
 }
 @end
 
@@ -116,6 +125,80 @@ int main(void) {
         });
         drain(++expected);
         NSCAssert(service.lookupCount == 2, @"Expected one authorized dispatch");
+        // Check the host against plausible but invented arguments from a provider.
+        NAPAssistant *guarded = ShipmentAssistantWithProvider(service, authorize, provider);
+        for (NSString *text in @[@"帮我查物流", @"别查上个月买的耳机物流", @"这个月耳机物流",
+                                 @"上个月鼠标物流", @"上个月耳机和键盘物流", @"帮我退上个月买的耳机"]) {
+            [guarded submit:text completion:expect(NAPAINeedsInput, nil)];
+            provider.respond(call);
+            drain(++expected);
+        }
+        [demo submit:@"查上个月的物流" completion:^(NAPFields *out, NSError *error) {
+            NSCAssert(error.code == NAPAINeedsInput &&
+                [error.userInfo[NAPAIMissingFieldsKey] isEqual:@[@"keyword"]], @"Specific follow-up");
+            completed++;
+        }];
+        drain(++expected);
+        __block NAPReviewDecision answer;
+        NAPProposalReview review = ^(NSString *identifier, NAPFields *input, NAPReviewDecision decide) {
+            NSCAssert([identifier isEqual:@"shipment.lookup"] && [args isEqual:input], @"Review mismatch");
+            answer = [decide copy];
+        };
+        void (^begin)(NSInteger) = ^(NSInteger code) {
+            answer = nil;
+            [assistant submit:@"query" review:review completion:expect(code, code ? nil : @"已签收")];
+            provider.respond(call);
+            NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:1];
+            while (!answer && limit.timeIntervalSinceNow > 0)
+                [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+            NSCAssert(answer, @"Expected review");
+        };
+        begin(NAPAICancelled);
+        answer(NO);
+        answer(YES);
+        drain(++expected);
+        begin(NAPAIDenied);
+        allowed = NO;
+        answer(YES);
+        drain(++expected);
+        allowed = YES;
+        begin(NAPAINeedsInput);
+        valid = NO;
+        answer(YES);
+        drain(++expected);
+        valid = YES;
+        begin(NAPAICancelled);
+        NAPReviewDecision old = answer;
+        [assistant invalidateSession];
+        [assistant invalidateSession];
+        drain(++expected);
+        assistant.timeout = 0.1;
+        begin(NAPAITimedOut);
+        drain(++expected);
+        answer(YES);
+        assistant.timeout = 15;
+        begin(0);
+        NSInteger before = provider.calls;
+        old(YES);
+        NSCAssert(service.lookupCount == 2, @"Unapproved read");
+        answer(YES);
+        answer(YES);
+        drain(++expected);
+        NSCAssert(service.lookupCount == 3 && provider.calls == before, @"Review must dispatch only once");
+
+        SlowShipment *slow = [SlowShipment new];
+        NAPAssistant *delayed = ShipmentAssistantWithProvider(slow, authorize, provider);
+        [delayed submit:@"上个月买的耳机到哪了？" completion:expect(NAPAICancelled, nil)];
+        provider.respond(call);
+        NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:1];
+        while (!slow.pending && limit.timeIntervalSinceNow > 0)
+            [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+        NSCAssert(slow.pending, @"Expected pending native read");
+        slow.pending(@{@"status": @"old session"}, nil);
+        // The SDK has queued the output, but it has not been delivered to the UI.
+        dispatch_async(dispatch_get_main_queue(), ^{ [delayed invalidateSession]; });
+        drain(++expected);
+        slow.pending = nil;
         NSLog(@"PilotAI passed %d request completions", completed);
     }
     return 0;

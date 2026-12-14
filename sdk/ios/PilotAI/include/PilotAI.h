@@ -8,6 +8,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSErrorDomain const NAPAIErrorDomain;
+/// Validated field names for a provider clarification. No suggested values.
+FOUNDATION_EXPORT NSString *const NAPAIMissingFieldsKey;
 typedef NS_ERROR_ENUM(NAPAIErrorDomain, NAPAIError) {
     NAPAIUnavailable = 1, NAPAIDenied, NAPAIInvalidReply, NAPAIUnsupported,
     NAPAINeedsInput, NAPAICancelled, NAPAITimedOut, NAPAIExecutionFailed
@@ -29,6 +31,10 @@ typedef NSDictionary<NSString *, NSArray<NSString *> *> * _Nullable (^NAPToolPol
 /// Host checks business meaning against the submitted text before execution.
 typedef BOOL (^NAPInputCheck)(NSString *text, NSString *identifier, NAPFields *arguments);
 
+/// Review receives a frozen proposal on main. Only the first decision counts.
+typedef void (^NAPReviewDecision)(BOOL approve);
+typedef void (^NAPProposalReview)(NSString *identifier, NAPFields *input, NAPReviewDecision decide);
+
 @interface NAPAssistant : NSObject
 /// Use a dedicated ai registry and the trusted NAPGeneratedAITools() catalog.
 - (instancetype)initWithPilot:(NAPPilot *)pilot
@@ -38,8 +44,15 @@ typedef BOOL (^NAPInputCheck)(NSString *text, NSString *identifier, NAPFields *a
                      provider:(id<NAPModelProvider>)provider;
 - (instancetype)init NS_UNAVAILABLE;
 /// Main thread only. Completion runs on main. Superseding a request cancels it.
-/// Cancel on identity changes. Cancellation cannot roll back a dispatched action.
+/// Call invalidateSession on identity changes. Cancellation cannot roll back a dispatched action.
 - (void)submit:(NSString *)text completion:(NAPCompletion)completion;
+/// Require local review after semantic validation. Approving never resubmits to the provider.
+/// The review shares the original deadline. Dismiss it on completion or cancellation.
+- (void)submit:(NSString *)text review:(nullable NAPProposalReview)review completion:(NAPCompletion)completion;
+/// Applies to future submissions, including review and native execution. Defaults to 15 seconds.
+@property (nonatomic) NSTimeInterval timeout;
+/// Invalidate pending decisions and queued results on every account change, even A → B → A.
+- (void)invalidateSession;
 - (void)cancel;
 @end
 NS_ASSUME_NONNULL_END
