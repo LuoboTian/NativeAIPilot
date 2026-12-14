@@ -26,6 +26,7 @@ done
 swift build
 swift run --package-path examples/PluginDemo PluginDemo
 python3 tests/PluginTests.py "$build"
+tests/PodGeneration.sh
 # The speech implementation is iOS-only and excluded from the host build.
 xcrun --sdk iphoneos clang -target arm64-apple-ios15.0 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
   -fobjc-arc -fmodules -Wall -Werror -fsyntax-only -I sdk/ios/PilotSpeech/include sdk/ios/PilotSpeech/PilotSpeech.m

@@ -256,6 +256,38 @@ The host is responsible for authentication, resource access checks, and
 dispatching UI updates to the main thread. Handlers must finish their work
 by calling the completion block. Only the first response is forwarded.
 
+## Objective-C build phase
+
+From the repository root, run `cd examples/PodDemo`, `pod install`, then
+`open PodDemo.xcworkspace`. Run PodDemo on an iPhone simulator. The app
+calls the generated echo action at startup and shows one AI tool. The
+second method is app-only. No Python, Cargo or external model is needed.
+
+For a separate app, copy the [Git dependency and script phase](../README.md#generate-objective-c-bindings-with-cocoapods)
+into the same Podfile target. Input zero must point at the installed pod
+directory. The [local example](../examples/PodDemo/Podfile) uses the checkout
+instead. Add each service header as a separate input and rerun `pod install`
+after changing the list. This is a host build phase, so each app target has
+its own input list and generated header in Derived Sources.
+
+- Each input must be named after its Objective-C class. Declare at least one
+  `NAP_CAPABILITY` on an instance method using the sample signature. Use
+  comma-separated string keys and sources. All actions must include `app`.
+- The phase uses the Xcode toolchain to parse standalone headers with Clang
+  and generate bindings using the same validation and catalog code as the
+  Swift plugin. Keep implementation-only dependencies in .m files. Avoid
+  custom preprocessor conditions and third-party imports in service headers.
+- In the composition .m file import every service header first, then
+  `#import "NAPBindings.h"`. Use `NAPInstall<ClassName>` for each service.
+  Pass a trusted source and a separate pilot for each entry point. Check
+  the return value before accepting commands. Only AI-enabled declarations
+  appear in `NAPGeneratedAITools()`.
+- The phase generates an Objective-C header only. The `appIntent` source
+  allows an existing host bridge to register a service. For Swift intent
+  generation use the Swift plugin or the full generator below.
+- A service with no remaining declarations fails the build. Remove its
+  input and installation call, or remove the phase if no services remain.
+
 ## Swift build tool plugin
 
 Use **NAPPlugin** with a Swift target built on macOS with full Xcode.
@@ -267,7 +299,7 @@ For a Swift package target, use this dependency and target configuration.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/LuoboTian/NativeAIPilot.git", exact: "0.1.0-alpha.2")
+.package(url: "https://github.com/LuoboTian/NativeAIPilot.git", exact: "0.1.0-alpha.3")
 
 // Target
 .executableTarget(
@@ -301,7 +333,7 @@ declarations, extensions and nested services are unsupported.
   Generated Swift is scoped to the build directory. Do not commit it.
 - Use the Swift plugin or the script pipeline below for a given target.
   The plugin emits Swift source directly. The script pipeline also exports
-  standalone JSON and Objective-C headers. CocoaPods installs runtime modules.
+  standalone JSON and Objective-C headers. The optional CocoaPods phase generates Objective-C bindings separately.
 
 ## Generate bindings from a service
 

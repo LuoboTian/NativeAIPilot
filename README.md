@@ -6,7 +6,7 @@ Give AI the ability to use native apps. Register a read-only action once,
 then call it from your own UI, an App Intent or a model-assisted workflow.
 Your app decides which actions are visible, who may run them and what to show.
 
-**0.1.0-alpha.2** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
+**0.1.0-alpha.3** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
 
 ## Run a native action
 
@@ -20,7 +20,7 @@ local NAPCore package. No credentials, model, Rust or Python are required.
 
 In Xcode, choose **File → Add Package Dependencies**. Enter
 `https://github.com/LuoboTian/NativeAIPilot.git`, select **Exact Version**
-`0.1.0-alpha.2` and link **NAPCore**. Start with the core and add only
+`0.1.0-alpha.3` and link **NAPCore**. Start with the core and add only
 the products you need.
 
 | Swift package product | CocoaPods subspec | Purpose |
@@ -38,7 +38,7 @@ This release is distributed directly from Git. The pod module is
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.2'
+    :tag => '0.1.0-alpha.3'
 ```
 
 ### Swift example
@@ -61,6 +61,33 @@ func echo(_ text: String) async throws -> String? {
 For Objective-C, see the [registration example](docs/integration.md#use-napcore).
 In an app, keep the pilot for the session and register once. Use the host's
 live permissions in the authorizer and verify resource ownership in the service.
+
+## Generate Objective-C bindings with CocoaPods
+
+Add the following **inside the same Podfile target** as the Git dependency
+above. List one header per service after the pod directory. Run `pod install`
+and open the workspace. CocoaPods adds a build phase before compilation.
+
+```ruby
+script_phase :name => 'Generate NativeAIPilot bindings',
+  :execution_position => :before_compile,
+  :input_files => ['$(PODS_ROOT)/NativeAIPilot', '$(SRCROOT)/EchoService.h'],
+  :output_files => ['$(DERIVED_FILE_DIR)/NAPBindings.h'],
+  :script => 'bash "$SCRIPT_INPUT_FILE_0/tools/swift-plugin/objc.sh"'
+```
+
+Declare an instance method in [EchoService.h](examples/PodDemo/EchoService.h).
+
+```objc
+- (void)nap_echo:(NAPFields *)input completion:(NAPCompletion)finish
+    NAP_CAPABILITY("demo.echo", "Echo a message", "text", "text", "app,ai");
+```
+
+Import `EchoService.h` before `NAPBindings.h`. Call
+`NAPInstallEchoService(pilot, service, @"app", &error)` once per registry.
+The generated header also exposes `NAPGeneratedAITools()`. The [CocoaPods
+example](examples/PodDemo) uses a local path. See the [integration guide](docs/integration.md#objective-c-build-phase)
+for setup and limits. Manual registration remains available without a script.
 
 ## Generate bindings in a Swift target
 

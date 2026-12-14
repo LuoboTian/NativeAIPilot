@@ -5,3 +5,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 target/
+
+examples/PodDemo/Pods/
+examples/PodDemo/Podfile.lock
+examples/PodDemo/PodDemo.xcworkspace/

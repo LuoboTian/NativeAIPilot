@@ -1,0 +1,13 @@
+platform :ios, '15.0'
+use_frameworks!
+
+target 'PodDemo' do
+  pod 'NativeAIPilot/Core', :path => '../..'
+
+  # For a Git dependency use '$(PODS_ROOT)/NativeAIPilot' as input zero.
+  script_phase :name => 'Generate NativeAIPilot bindings',
+    :execution_position => :before_compile,
+    :input_files => ['$(SRCROOT)/../..', '$(SRCROOT)/EchoService.h'],
+    :output_files => ['$(DERIVED_FILE_DIR)/NAPBindings.h'],
+    :script => 'bash "$SCRIPT_INPUT_FILE_0/tools/swift-plugin/objc.sh"'
+end

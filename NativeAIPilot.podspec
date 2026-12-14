@@ -1,5 +1,5 @@
 Pod::Spec.new do |s|
-  release = '0.1.0-alpha.2'
+  release = '0.1.0-alpha.3'
   s.name = 'NativeAIPilot'
   s.version = release
   s.summary = 'Register native app actions and review model proposals on iOS.'
@@ -9,6 +9,7 @@ Pod::Spec.new do |s|
   s.source = { :git => 'https://github.com/LuoboTian/NativeAIPilot.git', :tag => release }
   s.ios.deployment_target = '15.0'
   s.requires_arc = true
+  s.preserve_paths = 'tools/swift-plugin/*'
   s.default_subspecs = 'Core', 'NLU', 'AI', 'Chat', 'Speech'
 
   { 'Core' => 'NAPCore', 'NLU' => 'PilotNLU', 'AI' => 'PilotAI',

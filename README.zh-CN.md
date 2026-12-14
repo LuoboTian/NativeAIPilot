@@ -5,7 +5,7 @@
 将 App 已有的只读方法注册为原生能力，让按钮、快捷指令和 AI 助手复用同一套业务逻辑。
 宿主决定向各入口公开哪些能力，在执行前检查权限，并控制结果如何展示。
 
-**0.1.0-alpha.2** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
+**0.1.0-alpha.3** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
 
 ## 先运行一个最小示例
 
@@ -20,7 +20,7 @@
 
 在 Xcode 选择 **File → Add Package Dependencies**，输入
 `https://github.com/LuoboTian/NativeAIPilot.git`，选择 **Exact Version**，
-填入 `0.1.0-alpha.2`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
+填入 `0.1.0-alpha.3`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
 
 | Swift Package 产品 | CocoaPods 子模块 | 用途 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.2'
+    :tag => '0.1.0-alpha.3'
 ```
 
 ### Objective-C 示例
@@ -61,6 +61,46 @@ if ([pilot registerCapabilities:@[echo] error:&error]) {
 
 Swift 写法见 [Swift 示例](README.md#swift-example)。实际应用应在会话内持有 pilot，
 只注册一次。授权回调要检查当前用户权限，业务服务还要校验资源归属。
+
+## Objective-C 自动生成
+
+用上面的 Git 依赖接入后，在 Podfile **同一个 target** 内加上以下构建阶段。
+第一个输入是 Pod 目录，后面逐个列出需要扫描的服务头文件。修改 Podfile 后执行
+`pod install`，打开生成的 `.xcworkspace`。
+
+```ruby
+script_phase :name => 'Generate NativeAIPilot bindings',
+  :execution_position => :before_compile,
+  :input_files => ['$(PODS_ROOT)/NativeAIPilot', '$(SRCROOT)/EchoService.h'],
+  :output_files => ['$(DERIVED_FILE_DIR)/NAPBindings.h'],
+  :script => 'bash "$SCRIPT_INPUT_FILE_0/tools/swift-plugin/objc.sh"'
+```
+
+在 [EchoService.h](examples/PodDemo/EchoService.h) 中声明方法。文件名必须与类名一致。
+
+```objc
+#import <NativeAIPilot/NAPCore.h>
+
+@interface EchoService : NSObject
+- (void)nap_echo:(NAPFields *)input completion:(NAPCompletion)finish
+    NAP_CAPABILITY("demo.echo", "回显消息", "text", "text", "app,ai");
+@end
+```
+
+实现方法后，在宿主中依次导入服务头文件和 `NAPBindings.h`，再调用
+`NAPInstallEchoService(pilot, service, @"app", &error)`。每个服务生成一个安装函数。
+AI 使用单独的注册表和 `@"ai"` 入口，工具目录由 `NAPGeneratedAITools()` 提供。
+修改声明后直接重新构建即可。移除最后一个声明时，同时移除对应的脚本输入。
+
+本版仅解析依赖系统框架与 NAPCore 的独立头文件。构建脚本不继承宿主的自定义宏与私有头文件搜索路径。
+若要生成 Swift App Intent，使用下方 Swift 插件或已有的完整生成脚本。
+可以从仓库根目录运行以下命令体验本地开发 Pod。
+
+```sh
+cd examples/PodDemo
+pod install
+open PodDemo.xcworkspace
+```
 
 ## Swift 自动生成插件
 
@@ -89,7 +129,7 @@ AI 入口使用独立的 pilot，安装时传入 `source: .ai`。增加 `appInte
 
 在 QuickStart.xcodeproj 选择 [PluginDemo](examples/QuickStart/Plugin/PluginDemo.swift)
 查看完整示例。命令行可以运行 `swift run --package-path examples/PluginDemo PluginDemo`。
-当前插件面向 Swift 目标，Objective-C 和 CocoaPods 仍可手动注册，原有声明提取脚本继续保留。
+Swift 插件和 CocoaPods 构建阶段按目标选用。已有的手动注册及完整生成脚本继续保留。
 
 ## 体验语音、追问与智能查询
 

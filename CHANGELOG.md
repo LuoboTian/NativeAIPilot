@@ -5,6 +5,18 @@ The Git tag, Swift package version and podspec use the same version without
 a leading `v`. Pin an exact prerelease while the API is evolving.
 Each release lists integration changes and any required migration steps.
 
+## 0.1.0-alpha.3 — 2026-12-14
+
+- Add an optional CocoaPods host build phase for Objective-C service headers.
+  It generates typed registration helpers and a filtered AI tool catalog.
+- Add a working iOS PodDemo and exercise multi-service declarations,
+  per-source filtering, removed actions and malformed signatures.
+- Share declaration validation and tool schema generation with the Swift plugin.
+
+Existing consumers keep manual registration by default. To opt in, add the
+[Podfile phase](README.md#generate-objective-c-bindings-with-cocoapods) and
+replace manual registrations for those services with generated installation calls.
+
 ## 0.1.0-alpha.2 — 2026-12-14
 
 - Add NAPPlugin for Swift package and Xcode targets. A Swift documentation
