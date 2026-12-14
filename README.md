@@ -64,6 +64,8 @@ live permissions in the authorizer and verify resource ownership in the service.
 
 ## Generate Objective-C bindings with CocoaPods
 
+PodDemo uses `use_frameworks! :linkage => :static` so the app can keep Xcode script sandboxing enabled without an embed step for dynamic frameworks. The default CocoaPods static library setup also works.
+
 Add the following **inside the same Podfile target** as the Git dependency
 above. List one header per service after the pod directory. Run `pod install`
 and open the workspace. CocoaPods adds a build phase before compilation.

@@ -64,6 +64,8 @@ Swift 写法见 [Swift 示例](README.md#swift-example)。实际应用应在会�
 
 ## Objective-C 自动生成
 
+PodDemo 使用 `use_frameworks! :linkage => :static` 静态链接，保留 Xcode 脚本沙箱，避免嵌入动态框架时的写入权限问题。使用 CocoaPods 默认静态库的项目可以保持原有配置。
+
 用上面的 Git 依赖接入后，在 Podfile **同一个 target** 内加上以下构建阶段。
 第一个输入是 Pod 目录，后面逐个列出需要扫描的服务头文件。修改 Podfile 后执行
 `pod install`，打开生成的 `.xcworkspace`。
