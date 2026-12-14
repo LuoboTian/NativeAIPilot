@@ -34,4 +34,6 @@ for ((i=1; i<SCRIPT_INPUT_FILE_COUNT; i++)); do
     asts+=("$work/$name.ast")
 done
 driver="$root/tools/swift-plugin"
-/bin/bash "$driver/run.sh" "$driver/Generate.swift" "$out" --objc "${asts[@]}"
+/bin/bash "$driver/run.sh" "$driver/Generate.swift" "$work/NAPBindings.h" --objc "${asts[@]}"
+# The target sandbox only permits the declared header in DerivedSources.
+cat "$work/NAPBindings.h" > "$out"
