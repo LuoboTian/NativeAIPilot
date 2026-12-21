@@ -7,6 +7,8 @@
 
 **0.1.0-alpha.3** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
 
+[外部 Agent 调试示例](docs/agent.md) 支持 SwiftUI、UIKit、CLI 和 MCP，需使用当前源码，尚未包含在上述标签中。
+
 ## 先运行一个最小示例
 
 用 Xcode 打开 [QuickStart.xcodeproj](examples/QuickStart/QuickStart.xcodeproj)，

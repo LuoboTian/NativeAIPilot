@@ -8,6 +8,8 @@ Your app decides which actions are visible, who may run them and what to show.
 
 **0.1.0-alpha.3** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
 
+[Experimental external agent demo (SwiftUI, UIKit, CLI and MCP)](docs/agent.md) · requires this checkout.
+
 ## Run a native action
 
 Open [QuickStart.xcodeproj](examples/QuickStart/QuickStart.xcodeproj) in Xcode.
