@@ -48,3 +48,8 @@ jobs:
           NAP_TEST_COMMIT="$(git rev-parse HEAD)" pod install
           xcodebuild -quiet -workspace PodDemo.xcworkspace -scheme PodDemo \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/PodDemo" build
+      - name: Check the agent host and simulator Release isolation
+        run: |
+          cargo fmt --manifest-path tools/nap/Cargo.toml --check
+          cargo clippy --locked --manifest-path tools/nap/Cargo.toml --all-targets -- -D warnings
+          ./scripts/test-agent.sh --build-only
