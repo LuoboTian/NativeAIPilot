@@ -5,6 +5,7 @@
 | 我想解决的问题 | 从这里开始 | 能得到什么 |
 | --- | --- | --- |
 | 给已有服务增加快捷指令或 AI 查询 | [Swift 示例](../examples/QuickStart/Swift/QuickStart.swift) · [Objective-C 示例](../examples/QuickStart/ObjectiveC/main.m) | 注册一次只读方法，用同一份输入输出约定调用。最小示例无需模型或密钥。 |
+| 在手机上试用助手和快捷指令 | [Pilot Studio](../examples/AssistantDemo/README.md) | 选择 Swift 或 OC 服务，测试追问、确认和撤权。系统入口只允许查询今天。 |
 | 判断点击后 App 是否真的改变 | [真机 QA](agent.md) · [页面操作](agent-ui.md) | 从 Mac 执行操作，等待页面确认，再核对内部字段。 |
 | 切换账号后还显示旧内容，问题发生在哪一层 | [多 SDK 示例](../examples/ModuleDemo/README.md) | 一次读取账号、网络、缓存、信息流和播放器的状态，找出最先出现偏差的环节。 |
 
@@ -13,6 +14,8 @@
 开发分支另提供 [JUnit 报告](junit.md)、[SDK 作者自检和版本基线](../examples/SDKAuthor/README.md) 与 [真机规模测量](benchmark.md)。这些是本地测试工具，未新增 MCP 权限。
 
 ## 在 App 内复用原生查询
+
+开发分支的 [Pilot Studio](../examples/AssistantDemo/README.md) 把同一份营业时间表接到两个入口。离线模型只能提议查询，宿主校验日期、检查权限并等待确认。系统快捷指令由 Swift 适配，可选 Swift 或 OC 实现。两条路径分别注册，切换测试会话后先前的提议失效。应用内试运行与系统派发的验证范围见 [NAP-108 记录](memory/NAP-108.md)。
 
 iOS 15 起，Swift Package Manager 可按产品添加，CocoaPods 可选 `NativeAIPilot/<子模块>`。下表的类型在两种语言中共用。查看 [接入指南](integration.md) 和 [Pod 配置](../NativeAIPilot.podspec)。
 

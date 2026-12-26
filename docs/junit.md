@@ -1,6 +1,6 @@
 # 在 CI 里区分用例失败、设备故障和跳过
 
-开发分支的两个 Python 入口支持 `--junit PATH`。Swift 和 Objective-C 共用同一份报告格式，CI 读取 JUnit XML 即可，无需解析终端日志。XML 在 Mac 端生成，报告功能不要求改动手机 SDK。
+开发分支的三个 Python 入口支持 `--junit PATH`。Swift 和 Objective-C 共用同一份报告格式，CI 读取 JUnit XML 即可，无需解析终端日志。XML 在 Mac 端生成，报告功能不要求改动手机 SDK。
 
 ## 先离线检查
 
@@ -26,6 +26,18 @@ python3 tests/module_device.py --device "$NAP_DEVICE" --rounds 3 \
 ```
 
 报告中每轮各有一个 `ModuleDemo.swift` 和 `ModuleDemo.objc` 用例，覆盖切号、旧缓存复用、播放器漏更新、[事件追踪](module-trace.md)、修复、重复请求保护和重置。最后单独检查一次 `ModuleDemo.limited` 的只读权限。三轮共七条用例。每种语言首次连接的耗时计入首轮，追踪容量、撤销与离线核对计入末轮。
+
+## 运行助手和快捷操作的进程内检查
+
+按 [Pilot Studio 指南](../examples/AssistantDemo/README.md) 准备签名和设备。设置 `NAP_JUNIT` 后运行构建脚本会安装独立示例并执行 [助手测试](../tests/assistant_device.py)。
+
+```sh
+mkdir -p .build
+reports="$(mktemp -d .build/junit.XXXXXXXX)"
+NAP_JUNIT="$reports/assistant.xml" ./scripts/test-assistant.sh --device
+```
+
+每种语言有 10 个阶段，依次检查读取范围、追问和拒绝、异常提议、取消、今天、明天、服务失败、切号、撤权、进程内运行与会话回收。首项包含测试模式隔离预检。系统实际派发和锁屏验证另行记录，不计入这 20 项。
 
 ## 跨重启核对内部状态
 
