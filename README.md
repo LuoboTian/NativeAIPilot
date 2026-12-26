@@ -1,6 +1,6 @@
 # NativeAIPilot
 
-[简体中文](README.zh-CN.md) · [Integration guide](docs/integration.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Integration guide](docs/integration.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [GitFlow](CONTRIBUTING.md)
 
 Give AI the ability to use native apps. Register a read-only action once,
 then call it from your own UI, an App Intent or a model-assisted workflow.

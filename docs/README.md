@@ -1,5 +1,6 @@
 # NativeAIPilot 项目文档
 
+- [GitFlow 分支与发布规范](../CONTRIBUTING.md)
 - [SDK 接入](integration.md) 和 [Agent 调试与复现步骤](agent.md)
 - [NAP-103 · iPhone 应用内实时 Agent](specs/NAP-103.md)
 - [NAP-103 · 真机回归与同包延迟对比](memory/NAP-103.md)
