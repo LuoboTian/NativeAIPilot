@@ -30,8 +30,25 @@ struct SDKAuthorTests {
                 fatalError("sensitive field accepted")
             } catch PilotModules.Failure.invalidDeclaration {}
         }
-        let data = try JSONSerialization.data(withJSONObject: ["modules": catalog.inventory],
-                                              options: [.sortedKeys])
+        var output: [String: Any] = ["modules": catalog.inventory]
+        if CommandLine.arguments.dropFirst().first == "--contract" {
+            // Native smoke test for just the two templates. Full PilotRuntimeObject
+            // discovery runs on the iPhone, not in this Mac-only test target.
+            var swiftTypes = [String: String]()
+            for member in Mirror(reflecting: search).children {
+                guard let field = member.label, swift.visible["search"]!.fields.contains(field) else { continue }
+                if type(of: member.value) == Bool.self { swiftTypes[field] = "boolean" }
+                if type(of: member.value) == Int.self { swiftTypes[field] = "number" }
+            }
+            guard let property = class_getProperty(NAPIndexMetrics.self, "documents"),
+                  let type = property_copyAttributeValue(property, "T")
+            else { fatalError("Missing documents property") }
+            defer { free(type) }
+            precondition(String(cString: type) == "q")
+            output["objects"] = ["index": ["documents": "number"], "search": swiftTypes]
+            output["schemaVersion"] = 1
+        }
+        let data = try JSONSerialization.data(withJSONObject: output, options: [.sortedKeys])
         FileHandle.standardOutput.write(data)
     }
 }
