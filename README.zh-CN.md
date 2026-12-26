@@ -5,9 +5,9 @@
 将 App 已有的只读方法注册为原生能力，让按钮、快捷指令和 AI 助手复用同一套业务逻辑。
 宿主决定向各入口公开哪些能力，在执行前检查权限，并控制结果如何展示。
 
-**0.1.0-alpha.3** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
+**0.1.0-alpha.4** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
 
-[外部 Agent 调试示例](docs/agent.md) 支持 SwiftUI、UIKit、CLI 和 MCP，需使用当前源码，尚未包含在上述标签中。
+[外部 Agent 调试示例](docs/agent.md) 支持 SwiftUI 和 UIKit，可在配对的 iPhone 上一次注册 Swift 与 Objective-C 混合模型，通过 CLI 和 MCP 读取属性并对比状态快照。支持[直接从 Objective-C 注册](docs/agent.md#objective-c)。支持[页面发现、操作和脱敏截图](docs/agent-ui.md)。新增 [USB 实时通道、页面增量和目标执行](docs/agent-live.md)。调试模块仅通过 Swift Package Manager 提供，限独立 QA 构建。
 
 ## 先运行一个最小示例
 
@@ -22,10 +22,11 @@
 
 在 Xcode 选择 **File → Add Package Dependencies**，输入
 `https://github.com/LuoboTian/NativeAIPilot.git`，选择 **Exact Version**，
-填入 `0.1.0-alpha.3`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
+填入 `0.1.0-alpha.4`。手动注册只需勾选 **NAPCore**，其余模块按需添加。
 
 | Swift Package 产品 | CocoaPods 子模块 | 用途 |
 | --- | --- | --- |
+| PilotDebug | — | 真机 QA、页面操作与状态观测，仅限测试目标 |
 | NAPCore | Core | 注册能力、校验参数、授权、执行 |
 | PilotNLU | NLU | 使用宿主定义的词表和规则离线解析文字 |
 | PilotSpeech | Speech | 在支持设备端识别的 iOS 设备上采集并转写语音 |
@@ -38,7 +39,7 @@
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.3'
+    :tag => '0.1.0-alpha.4'
 ```
 
 ### Objective-C 示例

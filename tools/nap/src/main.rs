@@ -1,4 +1,5 @@
 mod host;
+mod plan;
 use serde_json::{json, Value};
 use std::{
     env, fs,
@@ -14,6 +15,13 @@ fn error(code: &str) -> Value {
     json!({"error":code})
 }
 
+fn is_write(method: &str) -> bool {
+    matches!(
+        method,
+        "ui.batch" | "agent.run" | "ui.click" | "ui.input" | "ui.scroll" | "ui.back"
+    )
+}
+
 fn schema(method: &str) -> Option<Value> {
     let mut props = json!({"target":{"type":"string","minLength":1,"description":"Session ID from target.list"}});
     let mut required = json!(["target"]);
@@ -25,13 +33,78 @@ fn schema(method: &str) -> Option<Value> {
         }
         "capabilities.list" => "List currently authorized methods and window count",
         "state.read" => "Read allowlisted app state",
+        "state.snapshot" => "Capture allowlisted state and retain its ID in this session",
+        "state.diff" => {
+            for key in ["beforeId", "afterId"] {
+                props[key] = json!({"type":"string","minLength":1});
+            }
+            required = json!(["target", "beforeId", "afterId"]);
+            "Compare top-level fields of two state snapshots in the same session"
+        }
+        "runtime.inspect" => {
+            "List authorized Swift and Objective-C objects with readable leaf paths and types"
+        }
+        "runtime.read" => {
+            for key in ["objectId", "property"] {
+                props[key] = json!({"type":"string","minLength":1});
+            }
+            required = json!(["target", "objectId", "property"]);
+            props["property"]["description"] =
+                json!("Exact path from runtime.inspect, e.g. items.0.quantity");
+            "Read one authorized Swift or Objective-C leaf at its current value"
+        }
+        "ui.batch" | "agent.run" => {
+            props["steps"] = plan::schema();
+            required.as_array_mut()?.push(json!("steps"));
+            if method == "agent.run" {
+                props["goal"] = json!({"type":"string","minLength":1,"maxLength":128});
+                required.as_array_mut()?.push(json!("goal"));
+                "Reach a unique visible goal label via explicit guarded steps. Never retry uncertain outcomes."
+            } else {
+                "Run approved steps in order, observing a fresh tree and verifying a unique new label after each action."
+            }
+        }
+        "ui.watch" => {
+            props["enabled"] = json!({"type":"boolean"});
+            required = json!(["target", "enabled"]);
+            "Enable or disable page change notifications for one USB session"
+        }
+        "ui.next" => {
+            props["after"] = json!({"type":"integer","minimum":0});
+            props["timeoutMs"] = json!({"type":"integer","minimum":1,"maximum":10000});
+            required = json!(["target", "after"]);
+            "Wait for a pushed change sequence after the last observed sequence"
+        }
+        "ui.delta" => {
+            props["baseId"] = json!({"type":"string","minLength":1});
+            props["image"] = json!({"type":"boolean"});
+            "Obtain ordered UI changes and optionally a redacted full or patch PNG. Omit baseId to reset."
+        }
         "ui.tree" => "Get a fresh semantic snapshot",
-        "ui.click" => {
+        "ui.screenshot" => {
+            props["snapshotId"] = json!({"type":"string","minLength":1});
+            required = json!(["target", "snapshotId"]);
+            "Get a redacted PNG for an authorized, current UI snapshot"
+        }
+        "ui.click" | "ui.input" | "ui.scroll" | "ui.back" => {
             for key in ["snapshotId", "nodeId"] {
                 props[key] = json!({"type":"string","minLength":1});
             }
             required = json!(["target", "snapshotId", "nodeId"]);
-            "Dispatch a single authorized action. Never retry an unknown outcome."
+            match method {
+                "ui.input" => {
+                    props["text"] = json!({"type":"string","minLength":1,"maxLength":128});
+                    required.as_array_mut()?.push(json!("text"));
+                    "Replace an authorized test field with non-sensitive, single-line text. Never replay."
+                }
+                "ui.scroll" => {
+                    props["direction"] = json!({"type":"string","enum":["up","down"]});
+                    required.as_array_mut()?.push(json!("direction"));
+                    "Scroll a container by one page. Never replay."
+                }
+                "ui.back" => "Activate a designated back control. Never replay.",
+                _ => "Dispatch a single authorized action. Never retry an unknown outcome.",
+            }
         }
         "ui.wait" => {
             for key in ["role", "label", "nodeId"] {
@@ -63,10 +136,21 @@ fn valid(method: &str, args: &Value) -> bool {
             .iter()
             .all(|(k, v)| match spec["properties"][k]["type"].as_str() {
                 Some("string") => v.as_str().is_some_and(|s| !s.is_empty()),
+                Some("array") => plan::valid_steps(v),
+                Some("integer") if k == "after" => v.is_u64(),
                 Some("integer") => v.as_u64().is_some_and(|n| (1..=10000).contains(&n)),
                 Some("boolean") => v.is_boolean(),
                 _ => false,
             })
+        && (method != "agent.run"
+            || args["goal"]
+                .as_str()
+                .is_some_and(|s| s.chars().count() <= 128))
+        && (method != "ui.input"
+            || args["text"]
+                .as_str()
+                .is_some_and(|s| s.chars().count() <= 128 && !s.chars().any(char::is_control)))
+        && (method != "ui.scroll" || matches!(args["direction"].as_str(), Some("up" | "down")))
         && (method != "ui.wait" || obj.keys().any(|k| k != "target" && k != "timeoutMs"))
 }
 
@@ -84,7 +168,7 @@ fn call(method: &str, args: Value) -> Value {
         Ok(serde_json::from_reader(s)?)
     }
     send(json!({"method":method,"args":args})).unwrap_or_else(|_| {
-        error(if method == "ui.click" {
+        error(if is_write(method) {
             "outcomeUnknown"
         } else {
             "hostUnavailable"
@@ -107,7 +191,7 @@ fn rpc(req: Value) -> Option<Value> {
         }
         Some("ping") => json!({}),
         Some("tools/list") => {
-            json!({"tools":(["target.list","capabilities.list","ui.tree","ui.click","ui.wait","state.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
+            json!({"tools":(["target.list","capabilities.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
         }
         Some("tools/call") => {
             let method = params["name"].as_str().unwrap_or("");
@@ -116,7 +200,16 @@ fn rpc(req: Value) -> Option<Value> {
                 response["error"] = json!({"code":-32602,"message":"Invalid tool or arguments"});
                 return Some(response);
             }
-            let data = call(method, args);
+            let mut data = call(method, args);
+            if matches!(method, "ui.screenshot" | "ui.delta") && data.get("error").is_none() {
+                if let Some(png) = data.as_object_mut().and_then(|o| o.remove("png")) {
+                    response["result"] = json!({"isError":false,"content":[
+                        {"type":"text","text":data.to_string()},
+                        {"type":"image","mimeType":"image/png","data":png}
+                    ]});
+                    return Some(response);
+                }
+            }
             json!({"isError":data.get("error").is_some(),"content":[{"type":"text","text":data.to_string()}]})
         }
         _ => {
@@ -182,4 +275,59 @@ fn main() -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_ui_arguments() {
+        let mut args = json!({"target":"s","snapshotId":"p","nodeId":"v","text":"ok"});
+        assert!(valid("ui.input", &args));
+        for bad in ["a\nb".to_string(), "A".repeat(129)] {
+            args["text"] = json!(bad);
+            assert!(!valid("ui.input", &args));
+        }
+        assert!(!valid("ui.screenshot", &args));
+        assert!(!valid(
+            "ui.scroll",
+            &json!({"target":"s","snapshotId":"p","nodeId":"v","direction":"left"})
+        ));
+    }
+
+    #[test]
+    fn observation_tools_validate_required_fields_and_reject_extra_arguments() {
+        let listed = rpc(json!({"id":1,"method":"tools/list"})).unwrap();
+        for (method, args) in [
+            ("runtime.inspect", json!({"target":"s"})),
+            (
+                "runtime.read",
+                json!({"target":"s","objectId":"counter","property":"count"}),
+            ),
+            ("state.snapshot", json!({"target":"s"})),
+            (
+                "state.diff",
+                json!({"target":"s","beforeId":"a","afterId":"b"}),
+            ),
+        ] {
+            assert!(listed["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .contains(&schema(method).unwrap()));
+            assert!(valid(method, &args));
+            for field in args.as_object().unwrap().keys() {
+                let mut bad = args.clone();
+                bad.as_object_mut().unwrap().remove(field);
+                assert!(!valid(method, &bad));
+                for value in [json!(1), json!(""), Value::Null] {
+                    bad[field] = value;
+                    assert!(!valid(method, &bad));
+                }
+            }
+            let mut bad = args;
+            bad["sessionId"] = json!("override");
+            assert!(!valid(method, &bad));
+        }
+    }
 }

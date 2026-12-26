@@ -6,9 +6,9 @@ Give AI the ability to use native apps. Register a read-only action once,
 then call it from your own UI, an App Intent or a model-assisted workflow.
 Your app decides which actions are visible, who may run them and what to show.
 
-**0.1.0-alpha.3** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
+**0.1.0-alpha.4** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
 
-[Experimental external agent demo (SwiftUI, UIKit, CLI and MCP)](docs/agent.md) · requires this checkout.
+[Experimental external agent demo (SwiftUI, UIKit, CLI and MCP)](docs/agent.md) · inspect Swift and Objective-C through one read-only session and compare snapshots on a paired iPhone. [USB streaming, deltas and guarded execution](docs/agent-live.md) · [Register directly from Objective-C](docs/agent.md#objective-c).
 
 ## Run a native action
 
@@ -22,11 +22,12 @@ local NAPCore package. No credentials, model, Rust or Python are required.
 
 In Xcode, choose **File → Add Package Dependencies**. Enter
 `https://github.com/LuoboTian/NativeAIPilot.git`, select **Exact Version**
-`0.1.0-alpha.3` and link **NAPCore**. Start with the core and add only
+`0.1.0-alpha.4` and link **NAPCore**. Start with the core and add only
 the products you need.
 
 | Swift package product | CocoaPods subspec | Purpose |
 | --- | --- | --- |
+| PilotDebug | — | Observe state and operate authorized UI in a separate iOS QA target |
 | NAPCore | Core | Register, authorize and execute native actions |
 | PilotNLU | NLU | Match text against local rules and vocabulary |
 | PilotSpeech | Speech | Capture speech on supported iOS devices |
@@ -40,7 +41,7 @@ This release is distributed directly from Git. The pod module is
 ```ruby
 pod 'NativeAIPilot/Core',
     :git => 'https://github.com/LuoboTian/NativeAIPilot.git',
-    :tag => '0.1.0-alpha.3'
+    :tag => '0.1.0-alpha.4'
 ```
 
 ### Swift example

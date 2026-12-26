@@ -1,0 +1,17 @@
+# NativeAIPilot 项目文档
+
+- [SDK 接入](integration.md) 和 [Agent 调试与复现步骤](agent.md)
+- [NAP-103 · iPhone 应用内实时 Agent](specs/NAP-103.md)
+- [NAP-103 · 真机回归与同包延迟对比](memory/NAP-103.md)
+- [实时通道、增量观察与目标执行](agent-live.md)
+- [页面接入、操作与脱敏截图](agent-ui.md)
+- [NAP-102 · P0 Swift 与 Objective-C 统一 Runtime](specs/NAP-102.md)
+- [NAP-101 · QA 自主验收规划](specs/NAP-101.md)
+- [NAP-102 · iPhone 15 Plus 验收和枚举问题排查](memory/NAP-102.md)
+- [NAP-101-T04、T05 · 页面和截图真机验收](memory/NAP-101-UI.md)
+- [NAP-101-T06 · 物理拔线和重新配对](memory/NAP-102.md#usb)
+- [NAP-102-T05 · Objective-C 真机验收](memory/NAP-102.md#objc)
+- [NAP-101 · 首批验证记录](memory/NAP-101.md)
+- [工单与依赖](tickets/)
+
+在仓库根目录运行 `agent-studio init --codex` 和 `agent-studio start --control --open`。若使用相邻的 Agent Studio 源码，将命令中的 `agent-studio` 换为 `node ../agent-studio/cli.cjs`。控制台链接仅供本机使用。

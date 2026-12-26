@@ -5,6 +5,20 @@ The Git tag, Swift package version and podspec use the same version without
 a leading `v`. Pin an exact prerelease while the API is evolving.
 Each release lists integration changes and any required migration steps.
 
+## 0.1.0-alpha.4 — 2026-12-26
+
+- Add the experimental PilotDebug Swift package product for Swift and
+  Objective-C hosts, with authorized field reads, snapshots and diffs.
+- Add a paired iPhone USB bridge, page change notifications, redacted PNG
+  deltas and guarded action plans through the nap CLI and MCP server.
+- Include a synthetic AgentDemo and [physical device tests](docs/agent.md).
+  The [latency report](docs/memory/NAP-103.md) covers a warm USB session.
+  Physical cable reconnection on the new stream still needs verification.
+
+Existing SDK clients need no migration. PilotDebug is opt-in for an isolated
+QA target. Enable both DEBUG and NAP_DEVICE_QA for the device build, including
+the package targets. CocoaPods keeps the existing five modules.
+
 ## 0.1.0-alpha.3 — 2026-12-14
 
 - Add an optional CocoaPods host build phase for Objective-C service headers.
