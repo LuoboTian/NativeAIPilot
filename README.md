@@ -2,20 +2,40 @@
 
 [简体中文](README.zh-CN.md) · [Integration guide](docs/integration.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [GitFlow](CONTRIBUTING.md)
 
-Give AI the ability to use native apps. Register a read-only action once,
-then call it from your own UI, an App Intent or a model-assisted workflow.
-Your app decides which actions are visible, who may run them and what to show.
+Expose approved, read-only Swift and Objective-C services to assistants and Shortcuts. In a separate QA build, let a Mac agent operate your app, verify state and trace a stale value across SDKs.
 
-**0.1.0-alpha.4** · Swift and Objective-C · iOS 15+ · macOS 12+ via Swift Package Manager
+**Published 0.1.0-alpha.4** · Swift and Objective-C · iOS 15+ · Core libraries on macOS 12+ via Swift Package Manager
 
-[Experimental external agent demo (SwiftUI, UIKit, CLI and MCP)](docs/agent.md) · inspect Swift and Objective-C through one read-only session and compare snapshots on a paired iPhone. [USB streaming, deltas and guarded execution](docs/agent-live.md) · [Register directly from Objective-C](docs/agent.md#objective-c).
+[Five-SDK demo](examples/ModuleDemo/README.md) · [Capability catalog and 21 tools (中文)](docs/capabilities.md) · [Roadmap (中文)](ROADMAP.md) · [Device results (中文)](docs/memory/NAP-105.md)
+
+## What can I build?
+
+| Use case | Try it |
+| --- | --- |
+| Automated QA | Click a control, wait for the expected UI, then check app state via [CLI or MCP](docs/agent.md). The development host also supports [typed assertions, restart checks and pause](docs/agent-audit.md). |
+| Multi-SDK diagnostics | Compare authorized fields across five SDKs to see which component still serves a previous account generation. [Swift and Objective-C demo](examples/ModuleDemo/README.md) |
+| In-app assistants | Match local rules or validate a model-proposed query and ask for confirmation. [Try the simulated model](docs/integration.md#try-pilotai-with-a-simulated-model) |
+| System shortcuts | Route generated Swift App Intents to existing native services. [Intent adapter](examples/ios/PilotIntentHost.swift) |
+| SDK tooling | Generate registration code and tool descriptions with the [Swift plugin](examples/QuickStart/Plugin) or [Objective-C build phase](examples/PodDemo). |
+
+## Reproduce stale content across five SDKs
+
+**Unreleased develop preview.** A mock feed switches accounts but reuses cached content. The account and network move to generation 2 while the cache, feed and player stay at 1. Refresh once and check that all five agree. No backend, model or API key required.
+
+```sh
+git clone --branch develop https://github.com/LuoboTian/NativeAIPilot.git
+cd NativeAIPilot
+swift test --package-path examples/ModuleDemo/Mocks
+```
+
+Run the mock tests on a Mac, or open [ModuleDemo.xcodeproj](examples/ModuleDemo/ModuleDemo.xcodeproj) and run on a signed iPhone. For automated checks, follow the [device instructions](examples/ModuleDemo/README.md). PilotDebug is opt-in for a dedicated QA build via Swift Package Manager. Multi-SDK registration needs both app and host from the same development revision. For released features, pin the tag below.
 
 ## Run a native action
 
 Open [QuickStart.xcodeproj](examples/QuickStart/QuickStart.xcodeproj) in Xcode.
 Choose [SwiftDemo](examples/QuickStart/Swift/QuickStart.swift) or
-[ObjectiveCDemo](examples/QuickStart/ObjectiveC/main.m) and run on an iPhone
-simulator. Edit the message and tap **Run demo.echo**. Both apps use the
+[ObjectiveCDemo](examples/QuickStart/ObjectiveC/main.m) and select your development team.
+Run on a paired iPhone. Edit the message and tap **Run demo.echo**. Both apps use the
 local NAPCore package. No credentials, model, Rust or Python are required.
 
 ## Install in another app

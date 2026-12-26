@@ -1,5 +1,8 @@
 # NativeAIPilot 项目文档
 
+- [产品路线图](../ROADMAP.md) · [能力目录与 21 项工具](capabilities.md) · [多 SDK 接入示例](../examples/ModuleDemo/README.md)
+- [NAP-105 · 多组件诊断与自动回归](specs/NAP-105.md) · [真机记录](memory/NAP-105.md)
+- [NAP-106 · 开源接入与规模验证计划](specs/NAP-106.md)
 - [GitFlow 分支与发布规范](../CONTRIBUTING.md)
 - [SDK 接入](integration.md) 和 [Agent 调试与复现步骤](agent.md)
 - [NAP-104 · 只读业务验收与人工接管](specs/NAP-104.md) · [接入说明](agent-audit.md) · [真机记录](memory/NAP-104.md)

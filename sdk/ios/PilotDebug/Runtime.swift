@@ -47,10 +47,11 @@ import PilotDebugRuntime
     }
 
     /// A partial observation must not look like successful removal of a field.
-    static func capture(_ roots: [String: Self]) throws -> Data {
+    static func capture(_ roots: [String: Self], requireAll: Bool = false) throws -> Data {
         var state = [String: Any]()
         for (id, root) in roots {
-            guard Discovery.validSegment(id), let result = root.discover(), !result.limited
+            guard PilotField.validSegment(id), let result = root.discover(), !result.limited,
+                  !requireAll || root.allowed == Set(result.fields.keys)
             else { throw ObservationError.invalidState }
             for (name, field) in result.fields {
                 guard let value = field.read() else { throw ObservationError.invalidState }
@@ -104,23 +105,8 @@ private struct Discovery {
     var visited = 0
     var ancestors = Set<ObjectIdentifier>()
 
-    private static let sensitive = ["password", "passwd", "token", "secret", "credential", "cookie",
-                                     "authorization", "apikey", "privatekey", "email", "phone",
-                                     "sessionid", "passcode", "bearer", "creditcard", "keychain"]
-
-    static func validSegment(_ name: String) -> Bool {
-        !name.isEmpty && name.utf8.count <= 64 && !name.hasPrefix("_") &&
-            name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
-    }
-
-    private static func permittedName(_ name: String) -> Bool {
-        guard validSegment(name) else { return false }
-        let normalized = name.lowercased().filter(\.isLetter)
-        return !sensitive.contains(where: normalized.contains)
-    }
-
     private func child(_ name: String, of parent: String) -> String? {
-        guard Self.permittedName(name) else { return nil }
+        guard PilotField.permittedName(name) else { return nil }
         let path = parent.isEmpty ? name : parent + "." + name
         if let allowed, !allowed.contains(path), !allowed.contains(where: { $0.hasPrefix(path + ".") }) {
             return nil
@@ -209,7 +195,7 @@ private struct Discovery {
             }
         case .enum:
             if let payload = mirror.children.first, let label = payload.label {
-                guard Self.permittedName(label) else { return }
+                guard PilotField.permittedName(label) else { return }
                 add(path, "enum") { label }
                 if let key = child("value", of: path) {
                     visit(payload.value, path: key, depth: depth + 1)

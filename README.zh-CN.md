@@ -2,18 +2,39 @@
 
 [English](README.md) · [详细接入指南](docs/integration.md) · [版本记录](CHANGELOG.md) · [MIT 许可证](LICENSE) · [GitFlow 分支规范](CONTRIBUTING.md)
 
-将 App 已有的只读方法注册为原生能力，让按钮、快捷指令和 AI 助手复用同一套业务逻辑。
-宿主决定向各入口公开哪些能力，在执行前检查权限，并控制结果如何展示。
+让 Swift 和 Objective-C 应用把已有的只读方法交给 AI 或快捷指令调用。独立 QA 包还能让外部 Agent 操作页面、验证内部状态、排查多个 SDK 的数据偏差。应用决定公开哪些动作和字段。
 
-**0.1.0-alpha.4** · 支持 Swift 和 Objective-C · iOS 15 起 · Swift Package Manager 另支持 macOS 12 起
+**已发布 0.1.0-alpha.4** · iOS 15 起 · Swift Package Manager 核心库另支持 macOS 12 起
 
-[外部 Agent 调试示例](docs/agent.md) 支持 SwiftUI 和 UIKit，可在配对的 iPhone 上一次注册 Swift 与 Objective-C 混合模型，通过 CLI 和 MCP 读取属性并对比状态快照。支持[直接从 Objective-C 注册](docs/agent.md#objective-c)。支持[页面发现、操作和脱敏截图](docs/agent-ui.md)。新增 [USB 实时通道、页面增量和目标执行](docs/agent-live.md)。调试模块仅通过 Swift Package Manager 提供，限独立 QA 构建。
+[完整能力目录与 21 项工具](docs/capabilities.md) · [多 SDK Demo](examples/ModuleDemo/README.md) · [路线图](ROADMAP.md) · [真机记录](docs/memory/NAP-105.md)
+
+## 你可以用它做什么
+
+| 使用方向 | 例子 | 接入入口 |
+| --- | --- | --- |
+| QA 自动化 | 自动切换账号、核对界面和请求次数、重启复查并输出脱敏报告 | [SwiftUI 与 UIKit 真机测试](docs/agent.md) · [断言与人工接管](docs/agent-audit.md) |
+| 跨 SDK 诊断 | 播放器还在播放旧内容时，查看哪一层还在用旧数据 | [Swift 和 OC 联调示例](examples/ModuleDemo/README.md) · [增量观察](docs/agent-live.md) |
+| 应用内 AI 助手 | 从文字、语音识别结果或模型提议中选择获准的原生查询，执行前确认 | [助手与模拟模型](docs/integration.md#try-pilotai-with-a-simulated-model) |
+| 系统快捷操作 | 将已有服务暴露给快捷指令，系统入口由 Swift App Intents 适配 | [原生服务与适配器](examples/ios) |
+| SDK 开发工具 | 用声明生成注册代码和 AI 工具描述，减少多团队重复接入 | [Swift 插件](examples/QuickStart/Plugin) · [OC 构建阶段](examples/PodDemo) |
+
+## 先试一次故障复现
+
+**develop 预览，尚未发版。** [微光短片](examples/ModuleDemo/README.md) 包含五个独立的模拟 SDK。点「模拟缓存故障」，账号和网络切到第 2 代，缓存、推荐和播放器仍停在第 1 代。点「刷新修复」，检查五个代次重新一致且请求只增加一次。普通运行不需要后端、模型或密钥。
+
+```sh
+git clone --branch develop https://github.com/LuoboTian/NativeAIPilot.git
+cd NativeAIPilot
+swift test --package-path examples/ModuleDemo/Mocks
+```
+
+只需 Mac 即可跑模拟逻辑。要看界面，用 Xcode 打开 [ModuleDemo](examples/ModuleDemo/ModuleDemo.xcodeproj) 在自己的 iPhone 上运行。[双入口自动化指引](examples/ModuleDemo/README.md) 包含设备与签名要求。真机 QA 仅通过 SPM 的 PilotDebug 提供，需显式启用独立 QA 构建。多模块注册需同步更新 App 和 Mac 端；仅使用已发布功能时按下方标签安装。
 
 ## 先运行一个最小示例
 
 用 Xcode 打开 [QuickStart.xcodeproj](examples/QuickStart/QuickStart.xcodeproj)，
 选择 [SwiftDemo](examples/QuickStart/Swift/QuickStart.swift) 或
-[ObjectiveCDemo](examples/QuickStart/ObjectiveC/main.m)，运行到 iPhone 模拟器。
+[ObjectiveCDemo](examples/QuickStart/ObjectiveC/main.m)，选择个人开发团队并运行到已连接的 iPhone。
 修改输入内容，点击 **Run demo.echo**，页面会显示原生方法返回的文字。
 
 两个示例只依赖本地 NAPCore，无需配置模型、密钥、Rust 或 Python。
