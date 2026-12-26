@@ -1,6 +1,6 @@
 # NativeAIPilot
 
-[English](README.md) · [详细接入指南](docs/integration.md) · [版本记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [详细接入指南](docs/integration.md) · [版本记录](CHANGELOG.md) · [MIT 许可证](LICENSE) · [GitFlow 分支规范](CONTRIBUTING.md)
 
 将 App 已有的只读方法注册为原生能力，让按钮、快捷指令和 AI 助手复用同一套业务逻辑。
 宿主决定向各入口公开哪些能力，在执行前检查权限，并控制结果如何展示。
