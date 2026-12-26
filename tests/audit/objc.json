@@ -1,0 +1,4 @@
+[
+  {"name":"initial","expect":{"cart.source":"objective-c","cart.note":null,"cart.added":false,"cart.quantity":0},"stableMs":120},
+  {"name":"relaunch","expect":{"cart.added":false,"cart.total":0},"stableMs":120}
+]

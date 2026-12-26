@@ -5,6 +5,13 @@ The Git tag, Swift package version and podspec use the same version without
 a leading `v`. Pin an exact prerelease while the API is evolving.
 Each release lists integration changes and any required migration steps.
 
+## Unreleased
+
+- Add host-side `state.verify` for CLI and MCP, an opt-in USB audit runner
+  with redacted reports, and local pause and resume for action plans.
+  [Usage](docs/agent-audit.md) covers existing alpha.4 QA builds.
+  No iOS SDK changes are required.
+
 ## 0.1.0-alpha.4 — 2026-12-26
 
 - Add the experimental PilotDebug Swift package product for Swift and

@@ -110,15 +110,15 @@ fn choose(
     }
 }
 
-pub async fn run(peer: &Peer, method: &str, args: &Value) -> Value {
-    let approval = dispatch(peer, method, &json!({})).await;
+pub async fn run(peer: &Peer, method: &str, args: &Value, generation: u64) -> Value {
+    let approval = dispatch(peer, method, &json!({}), Some(generation)).await;
     if approval["allowed"] != true {
         return error(approval["error"].as_str().unwrap_or("denied"));
     }
     let steps = args["steps"].as_array().unwrap();
     let mut used = Vec::<usize>::new();
     let mut refreshed = false;
-    let mut tree = dispatch(peer, "ui.tree", &json!({})).await;
+    let mut tree = dispatch(peer, "ui.tree", &json!({}), Some(generation)).await;
     loop {
         if tree.get("error").is_some() {
             return error(tree["error"].as_str().unwrap_or("invalidSnapshot"));
@@ -154,10 +154,10 @@ pub async fn run(peer: &Peer, method: &str, args: &Value) -> Value {
                 cmd[key] = value.clone();
             }
         }
-        let receipt = dispatch(peer, action, &cmd).await;
+        let receipt = dispatch(peer, action, &cmd, Some(generation)).await;
         if receipt["error"] == "staleSnapshot" && !refreshed {
             refreshed = true;
-            tree = dispatch(peer, "ui.tree", &json!({})).await;
+            tree = dispatch(peer, "ui.tree", &json!({}), Some(generation)).await;
             continue;
         }
         if receipt["receipt"] != "dispatched" {
@@ -167,6 +167,7 @@ pub async fn run(peer: &Peer, method: &str, args: &Value) -> Value {
             peer,
             "ui.wait",
             &json!({"label":step["expect"],"timeoutMs":1800}),
+            Some(generation),
         )
         .await;
         if tree["verified"] != true {
