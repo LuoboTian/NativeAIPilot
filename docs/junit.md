@@ -25,7 +25,7 @@ python3 tests/module_device.py --device "$NAP_DEVICE" --rounds 3 \
   --junit "$reports/modules.xml"
 ```
 
-报告中每轮各有一个 `ModuleDemo.swift` 和 `ModuleDemo.objc` 用例，覆盖切号、故障复现、修复、重复请求保护和重置。最后单独检查一次 `ModuleDemo.limited` 的只读权限。三轮共七条用例。每种语言首次连接的耗时计入首轮，撤销与离线核对计入末轮。
+报告中每轮各有一个 `ModuleDemo.swift` 和 `ModuleDemo.objc` 用例，覆盖切号、旧缓存复用、播放器漏更新、[事件追踪](module-trace.md)、修复、重复请求保护和重置。最后单独检查一次 `ModuleDemo.limited` 的只读权限。三轮共七条用例。每种语言首次连接的耗时计入首轮，追踪容量、撤销与离线核对计入末轮。
 
 ## 跨重启核对内部状态
 

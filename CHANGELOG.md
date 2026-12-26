@@ -7,6 +7,15 @@ Each release lists integration changes and any required migration steps.
 
 ## Unreleased
 
+- Trace ordered Swift and Objective-C module events between state snapshots
+  with [`modules.trace`](docs/module-trace.md). The five-SDK demo now covers
+  stale cache reuse and a dropped playback update. Event groups use local
+  numbers and reports flag missing or evicted evidence.
+- Compare an SDK's public runtime field types and dependencies with a reviewed
+  [contract](examples/SDKAuthor/README.md). The optional `--contract` mode
+  reports breaking changes, review items and compatible additions. The original
+  catalog comparison remains available.
+
 - Add private [JUnit reports](docs/junit.md) to the audit and device runners,
   [Swift and Objective-C author checks](examples/SDKAuthor/README.md) for
   catalog changes, and an opt-in [on-device benchmark](docs/benchmark.md).
