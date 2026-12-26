@@ -25,7 +25,9 @@ jobs:
       - name: Check JUnit classification and redaction
         run: python3 tests/test_audit.py
   modules:
-    runs-on: macos-26
+    # Local macOS tests and unsigned iPhoneOS cross-compilation work on Intel.
+    # Keep this job independent of the hosted Apple silicon queue.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6

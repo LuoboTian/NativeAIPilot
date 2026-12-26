@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "modules": [
+    {"id":"index","version":"2.0.0","dependencies":[],"fields":["documents"]},
+    {"id":"search","version":"1.0.0","dependencies":["index"],"fields":["pending","queries"]}
+  ],
+  "objects": {
+    "index": {"documents":"number"},
+    "search": {"pending":"boolean","queries":"number"}
+  }
+}

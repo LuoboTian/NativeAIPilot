@@ -2,7 +2,62 @@ import Foundation
 
 @main
 @MainActor struct ModuleTests {
+    static func traceChecks() throws {
+        let window = NSObject(), other = NSObject()
+        let first = UUID(), second = UUID()
+        var history = StateHistory<NSObject>()
+        func snapshot(_ count: Int, tracing: Bool = true) -> String {
+            let value: [String: Any] = ["cache.hits": count, "feed.title": "private-value"]
+            return history.capture(value, window: window, tracing: tracing)["snapshotId"] as! String
+        }
+        func event(_ correlation: UUID, _ kind: PilotModuleEvent) {
+            precondition(history.record(module: "feed", event: kind, correlation: correlation, window: window))
+        }
+        func diff(_ a: String, _ b: String, tracing: Bool = true) -> [String: Any] {
+            history.diff(["beforeId": a, "afterId": b], window: window, tracing: tracing)
+        }
+        precondition(!history.record(module: "feed", event: .failed, correlation: first, window: window))
+        let start = snapshot(0), empty = snapshot(1)
+        precondition(diff(start, empty)["coverage"] as? String == "missing")
+        event(first, .updated)
+        event(second, .failed)
+        event(first, .reused)
+        let end = snapshot(2)
+        event(second, .skipped)
+        let partial = diff(start, end)
+        let events = partial["events"] as! [[String: Any]]
+        precondition(events.compactMap { $0["flow"] as? Int } == [1, 2, 1])
+        precondition(events.compactMap { $0["event"] as? String } == ["updated", "failed", "reused"])
+        precondition(partial["reviewModules"] as? [String] == ["feed"])
+        precondition(partial["coverage"] as? String == "partial")
+        precondition(partial["modulesWithoutEvents"] as? [String] == ["cache"])
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: partial), as: UTF8.self)
+        for hidden in ["private-value", first.uuidString, second.uuidString, start, end] {
+            precondition(!json.contains(hidden))
+        }
+        precondition(diff(end, start)["error"] as? String == "staleSnapshot")
+        precondition(diff(end, end)["error"] as? String == "staleSnapshot")
+        precondition(diff(end, start, tracing: false)["changed"] as? [String] == ["cache.hits"])
+        for _ in 0..<64 { event(first, .updated) }
+        let last = snapshot(2)
+        precondition(diff(end, last)["coverage"] as? String == "truncated")
+        precondition((diff(end, last)["events"] as! [Any]).count == 64)
+        precondition((diff(start, end)["events"] as! [Any]).isEmpty)
+        precondition(diff(start, end)["coverage"] as? String == "truncated")
+        precondition(diff(start, empty)["coverage"] as? String == "missing")
+        history.checkWindow(other)
+        precondition(diff(end, last)["error"] as? String == "staleSnapshot")
+        let old = snapshot(2)
+        _ = snapshot(2, tracing: false)
+        let fresh = snapshot(2)
+        precondition(diff(old, fresh)["error"] as? String == "staleSnapshot")
+        for _ in 0..<16 { _ = snapshot(2) }
+        precondition(diff(fresh, snapshot(2))["error"] as? String == "staleSnapshot")
+        print("PASS event ordering, redaction, missing/partial/truncated evidence, isolation and expiry")
+    }
+
     static func main() throws {
+        try traceChecks()
         let root = NSObject()
         func item(_ id: String, _ dependencies: [String] = [], fields: Set<String> = ["count"],
                   version: String = "1.0.0") -> PilotModule {

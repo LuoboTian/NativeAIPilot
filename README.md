@@ -6,7 +6,7 @@ Expose approved, read-only Swift and Objective-C services to assistants and Shor
 
 **Published 0.1.0-alpha.4** · Swift and Objective-C · iOS 15+ · Core libraries on macOS 12+ via Swift Package Manager
 
-[Five-SDK demo](examples/ModuleDemo/README.md) · [Capability catalog and 21 tools (中文)](docs/capabilities.md) · [Roadmap (中文)](ROADMAP.md) · [Device results (中文)](docs/memory/NAP-105.md)
+[Five-SDK demo](examples/ModuleDemo/README.md) · [Capability catalog and 22 tools (中文)](docs/capabilities.md) · [Roadmap (中文)](ROADMAP.md) · [Device results (中文)](docs/memory/NAP-107.md)
 
 ## What can I build?
 
@@ -20,13 +20,15 @@ Expose approved, read-only Swift and Objective-C services to assistants and Shor
 
 ### Developer preview on develop
 
+- [Trace an update across SDKs](docs/module-trace.md) with `modules.trace`. Check the event order between two snapshots and see whether the cache reused data or the player skipped an update.
+- [Check upgrade compatibility](examples/SDKAuthor/README.md) with `nap-sdk-check --contract`. Compare public field types, dependencies and version pins. Each change includes a suggested next step.
 - [Export JUnit XML](docs/junit.md) from iPhone regression runs with `--junit PATH`. Distinguish failed expectations, infrastructure errors and skipped cases without recording observed values.
 - [Copy a Swift or Objective-C SDK adapter](examples/SDKAuthor/README.md) and run `./scripts/test-sdk-author.sh` on a Mac. Check module names, dependencies, pinned versions and exposed fields before integration.
 - [Measure on a paired iPhone](docs/benchmark.md) with 10, 50 and 100 synthetic modules. [Results](docs/memory/NAP-106.md) include USB disconnect and re-pair checks.
 
 ## Reproduce stale content across five SDKs
 
-**Unreleased develop preview.** A mock feed switches accounts but reuses cached content. The account and network move to generation 2 while the cache, feed and player stay at 1. Refresh once and check that all five agree. No backend, model or API key required.
+**Unreleased develop preview.** Switch accounts and reproduce two ways a video can stay stale. A cache hit leaves the feed on generation 1. A dropped playback update leaves only the player behind. Repair each case and compare request counts. Only the cache case needs a new request. No backend, model or API key required.
 
 ```sh
 git clone --branch develop https://github.com/LuoboTian/NativeAIPilot.git

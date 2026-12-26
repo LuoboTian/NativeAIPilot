@@ -107,7 +107,7 @@ import UIKit
     private let state: (() throws -> Data)?
     private let runtime: [String: PilotRuntimeObject]
     private var modules: PilotModules?
-    private var history = StateHistory()
+    private var history = StateHistory<UIWindow>()
     private let updates = PageUpdates()
     private var streaming = false
     private var watched: Data?
@@ -137,6 +137,7 @@ import UIKit
         self.init(authorize: { method in
             guard authorize(method) else { return false }
             switch method {
+            case "modules.trace": return true
             case "modules.list": return authorize("runtime.inspect")
             case "state.read", "state.snapshot", "state.diff":
                 return authorize("runtime.inspect") && authorize("runtime.read")
@@ -146,6 +147,28 @@ import UIKit
         }, state: { try PilotRuntimeObject.capture(roots, requireAll: true) },
            runtime: roots, page: page ?? { _ in PilotPage(revision: "", nodes: []) })
         self.modules = modules
+    }
+
+    private var traceAllowed: Bool {
+        modules != nil && authorize("modules.trace") && authorize("modules.list") &&
+            authorize("state.read") && authorize("state.snapshot") && authorize("state.diff")
+    }
+
+    private var activeWindows: [UIWindow] {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap { $0.windows.filter { $0.isKeyWindow && !$0.isHidden } }
+    }
+
+    /// Call after a trace-authorized snapshot. Supply a fresh random identifier
+    /// per operation, shared by its participating adapters. It never leaves the app.
+    @discardableResult
+    public func record(module: String, event: PilotModuleEvent, correlation: UUID) -> Bool {
+        guard !session.isEmpty, traceAllowed else { history.endTrace(); return false }
+        guard modules?.visible[module] != nil else { return false }
+        let windows = activeWindows
+        guard windows.count == 1, let window = windows.first else { history.endTrace(); return false }
+        return history.record(module: module, event: event, correlation: correlation, window: window)
     }
 
     /// Read-only session for a dedicated test model, without a UI adapter or state DTO.
@@ -340,9 +363,9 @@ import UIKit
 
     private func pageSignature() -> Data? {
         guard authorize("ui.watch"), authorize("ui.tree") else { return nil }
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-            .flatMap { $0.windows.filter { $0.isKeyWindow && !$0.isHidden } }
+        let windows = activeWindows
+        if !traceAllowed { history.endTrace() }
+        history.checkWindow(windows.count == 1 ? windows.first : nil)
         guard windows.count == 1 else { return nil }
         let visible = page(windows[0])
         guard visible.failure == nil, visible.nodes.count <= 256 else { return nil }
@@ -353,7 +376,10 @@ import UIKit
     }
 
     private func execute(_ op: String, _ cmd: [String: Any]) -> [String: Any] {
+        let tracing = traceAllowed
+        if !tracing { history.endTrace() }
         func permitted(_ method: String) -> Bool {
+            if method == "modules.trace" { return tracing }
             guard authorize(method) else { return false }
             switch method {
             case "ui.watch", "ui.delta", "ui.wait", "ui.click", "ui.scroll", "ui.back", "ui.input", "ui.screenshot": return authorize("ui.tree")
@@ -370,9 +396,8 @@ import UIKit
             clearObservations()
             return ["error": "denied"]
         }
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-            .flatMap { $0.windows.filter { $0.isKeyWindow && !$0.isHidden } }
+        let windows = activeWindows
+        history.checkWindow(windows.count == 1 ? windows.first : nil)
         if op == "capabilities.list" {
             var ops = ["ui.tree", "ui.click", "ui.wait"]
             if windows.count == 1, permitted("ui.tree") {
@@ -386,7 +411,7 @@ import UIKit
                 if visible.capture != nil { ops.append("ui.screenshot") }
             }
             if state != nil { ops += ["state.read", "state.snapshot", "state.diff"] }
-            if modules != nil { ops.append("modules.list") }
+            if modules != nil { ops += ["modules.list", "modules.trace"] }
             if !runtime.isEmpty { ops += ["runtime.inspect", "runtime.read"] }
             return ["methods": ops.filter(permitted), "activeWindows": windows.count]
         }
@@ -407,16 +432,16 @@ import UIKit
                   let name = cmd["property"] as? String else { return ["error": "unavailableProperty"] }
             return entry.read(name)
         }
-        if op == "state.diff" {
+        if op == "state.diff" || op == "modules.trace" {
             guard state != nil else { return ["error": "unsupported"] }
-            return history.diff(cmd, window: window)
+            return history.diff(cmd, window: window, tracing: op == "modules.trace")
         }
         if op == "state.read" || op == "state.snapshot" {
             guard let state else { return ["error": "unsupported"] }
             guard let data = try? state(), op != "state.snapshot" || data.count <= 32768,
                   let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { return ["error": "invalidState"] }
-            if op == "state.snapshot" { return history.capture(value, window: window) }
+            if op == "state.snapshot" { return history.capture(value, window: window, tracing: tracing) }
             return ["state": value]
         }
         if op == "agent.run" || op == "ui.batch" {

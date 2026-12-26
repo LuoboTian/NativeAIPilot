@@ -286,6 +286,7 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
                 | "ui.scroll"
                 | "ui.screenshot"
                 | "modules.list"
+                | "modules.trace"
                 | "state.verify"
                 | "state.snapshot"
                 | "state.diff"
@@ -449,11 +450,10 @@ mod tests {
     use super::*;
     use tokio_tungstenite::connect_async;
 
-    #[tokio::test]
-    async fn module_inventory_is_read_only_and_requires_an_exact_session() {
+    fn paused_session() -> (Host, String, mpsc::Receiver<Job>) {
         let db = Host::default();
         let sid = id();
-        let (jobs, mut rx) = mpsc::channel::<Job>(1);
+        let (jobs, rx) = mpsc::channel::<Job>(1);
         let peer = Arc::new(Peer {
             events: watch::channel((false, 0)).1,
             info: json!({"sessionId":sid,"alias":"demo"}),
@@ -464,6 +464,12 @@ mod tests {
         });
         peer.gate.lock().unwrap().set_paused(true);
         db.lock().unwrap().peers.insert(sid.clone(), peer);
+        (db, sid, rx)
+    }
+
+    #[tokio::test]
+    async fn module_inventory_is_read_only_and_requires_an_exact_session() {
+        let (db, sid, mut rx) = paused_session();
         let list = |args: Value| route(db.clone(), 0, json!({"method":"modules.list","args":args}));
         assert_eq!(
             list(json!({"target":"demo"})).await,
@@ -487,6 +493,41 @@ mod tests {
             tx.send(inventory.clone()).unwrap();
         });
         assert_eq!(reply, inventory);
+    }
+
+    #[tokio::test]
+    async fn module_trace_is_read_only_session_bound_and_forwards_device_evidence() {
+        let (db, sid, mut rx) = paused_session();
+        let trace =
+            |args: Value| route(db.clone(), 0, json!({"method":"modules.trace","args":args}));
+        let args = json!({"target":sid,"beforeId":"a","afterId":"b"});
+        let mut alias = args.clone();
+        alias["target"] = json!("demo");
+        assert_eq!(trace(alias).await, error("sessionRequired"));
+        let mut extra = args.clone();
+        extra["flow"] = json!(1);
+        assert_eq!(trace(extra).await, error("invalidArguments"));
+        assert!(rx.try_recv().is_err());
+        for evidence in [
+            json!({"changed":["cache.hits"],"events":[{"flow":2},{"flow":1}]}),
+            error("staleSnapshot"),
+            error("denied"),
+            error("unsupported"),
+        ] {
+            let (reply, _) = tokio::join!(trace(args.clone()), async {
+                let (cmd, tx, _) = timeout(Duration::from_secs(1), rx.recv())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(cmd["method"], "modules.trace");
+                assert_eq!(cmd["sessionId"], sid);
+                assert_eq!(cmd["beforeId"], "a");
+                assert_eq!(cmd["afterId"], "b");
+                assert_eq!(cmd.as_object().unwrap().len(), 6);
+                tx.send(evidence.clone()).unwrap();
+            });
+            assert_eq!(reply, evidence);
+        }
     }
 
     #[tokio::test]

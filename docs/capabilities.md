@@ -8,7 +8,7 @@
 | 判断点击后 App 是否真的改变 | [真机 QA](agent.md) · [页面操作](agent-ui.md) | 从 Mac 执行操作，等待页面确认，再核对内部字段。 |
 | 切换账号后还显示旧内容，问题发生在哪一层 | [多 SDK 示例](../examples/ModuleDemo/README.md) | 一次读取账号、网络、缓存、信息流和播放器的状态，找出最先出现偏差的环节。 |
 
-**版本选择**　[0.1.0-alpha.4](../CHANGELOG.md) 提供五个应用模块、生成器和 19 项 QA 工具。开发分支的 Mac 主机增加 `state.verify`、跨重启核验和人工接管，可沿用 alpha.4 QA 包。开发分支的 `modules.list` 和多模块注册还需同步更新 QA 包。下文列出的 21 项工具以开发分支为准。
+**版本选择**　[0.1.0-alpha.4](../CHANGELOG.md) 提供五个应用模块、生成器和 19 项 QA 工具。开发分支的 Mac 主机增加 `state.verify`、跨重启核验和人工接管，可沿用 alpha.4 QA 包。开发分支的 `modules.list`、`modules.trace` 和多模块注册还需同步更新 QA 包。下文列出的 22 项工具以开发分支为准。
 
 开发分支另提供 [JUnit 报告](junit.md)、[SDK 作者自检和版本基线](../examples/SDKAuthor/README.md) 与 [真机规模测量](benchmark.md)。这些是本地测试工具，未新增 MCP 权限。
 
@@ -39,6 +39,7 @@ iOS 15 起，Swift Package Manager 可按产品添加，CocoaPods 可选 `Native
 | 限定可读对象和字段 | `PilotRuntimeObject` 和 `PilotDebugSession(observing:authorize:)` | `NAPPilotRuntimeObject` 和 `NAPPilotDebugSession` 的 `initObserving:authorize:` |
 | 开放页面动作 | UIKit 用 `PilotSurface`，SwiftUI 用 `PilotLayout` 和 `PilotNode`。见 [Demo.swift](../examples/AgentDemo/Demo.swift)。 | UIKit 用 `NAPPilotSurface` 和 `initWithSurface:authorize:revision:`。见 [ObjectiveCDemo.m](../examples/AgentDemo/ObjectiveCDemo.m)。 |
 | 多模块注册，开发分支 | `PilotModule`、`PilotModules` 和 `PilotDebugSession(modules:authorize:page:)` | `NAPPilotModule`、`NAPPilotModules` 和 `initWithModules:authorize:`。需要 UIKit 操作时用 `initWithModules:authorize:allowedControls:revision:`。 |
+| [模块事件追踪](module-trace.md) | `record(module:event:correlation:)` 和 `PilotModuleEvent` | `recordModule:event:correlation:` 和 `NAPPilotModuleEvent` |
 
 ### QA 自动化示例
 
@@ -76,11 +77,17 @@ nap state.verify '{"target":"SESSION","expect":{"account.generation":2,"network.
 
 网络层已选中新代次，旧缓存命中后请求数没变，下游仍播放旧内容。优先检查缓存复用条件。执行「刷新修复」后核对五个代次是否一致、请求是否只增加一次。[模拟逻辑](../examples/ModuleDemo/Mocks/Sources/StreamMocks/StreamLab.swift) · [场景断言](../examples/ModuleDemo/Mocks/Tests/StreamMocksTests/StreamLabTests.swift) · [验证记录](memory/NAP-105.md)
 
+再点「播放器漏更新」，推荐刷新了，只有播放器停在旧代次。用 [`modules.trace`](module-trace.md) 查询操作前后的快照，核对 `player.skipped` 和变化字段。修复时只需同步播放器，不增加网络请求。[双故障真机记录](memory/NAP-107.md)
+
 诊断时可先用 `nap modules.list '{"target":"SESSION"}'` 检查可见模块和版本，再用 `nap state.read '{"target":"SESSION"}'` 核对这些字段。若只关心一项，用 `nap runtime.read '{"target":"SESSION","objectId":"cache","property":"hits"}'` 读取缓存命中次数。
 
 [Swift 注册代码](../examples/ModuleDemo/ModuleDemo.swift)和 [Objective-C 适配器](../examples/ModuleDemo/Adapters.m)显式声明 ID、版本、依赖和字段。见 [OC 页面接入](../examples/ModuleDemo/OCPanel.m)。宿主用 `allowing` 选择本次可见模块，按请求授权。重复 ID、未知依赖和循环依赖会被拒绝。隐藏模块也从依赖清单中移除。宿主需保持对象存活，使用无副作用的 getter。联合读取在主线程依次采样，缺失声明字段时失败，不保证跨线程事务一致性。[声明校验](../sdk/ios/PilotDebug/Modules.swift) · [读取实现](../sdk/ios/PilotDebug/Runtime.swift)
 
-## CLI 和 MCP 的 21 项工具
+### 接口升级前检查
+
+[SDK 作者自检](../examples/SDKAuthor/README.md) 可以在 Mac 上把同一会话的目录与类型清单合并成契约。开启 `--contract` 后，字段改型或移除标为 breaking，版本与依赖变化需复核，单纯新增字段或模块视为兼容。读取受限、类型未知或会话不一致时拒绝生成成功结果。它覆盖 Swift 和 OC 公开字段的运行时类型，不判断二进制兼容性。
+
+## CLI 和 MCP 的 22 项工具
 
 `nap mcp` 的 `tools/list` 列出主机支持的工具，手机端实际授权以本次会话为准。CLI 用 `nap 方法名 'JSON 参数'`。除 `target.list` 外建议始终传完整的 `target` 会话 ID。表中「开发」表示 alpha.4 尚未提供该工具。
 
@@ -88,6 +95,7 @@ nap state.verify '{"target":"SESSION","expect":{"account.generation":2,"network.
 | --- | --- | --- |
 | `target.list` | 列出已配对实例，找到指定应用。 | 相同别名可能对应多个实例。 |
 | `capabilities.list` | 检查当前授权的方法和活动窗口数量。 | 权限可随宿主状态变化。 |
+| [`modules.trace`](module-trace.md)（开发） | 关联两个状态快照之间的模块事件，列出字段名差异、缺失记录和待查模块。 | 要求准确会话、两张有序快照、模块和状态读取权限及单独追踪授权。 |
 | `modules.list`（开发） | 按 ID 查看版本、可见依赖和声明字段，不读取字段值。 | 要求准确会话 ID、模块注册及 `modules.list` 和 `runtime.inspect` 两项授权。 |
 | `runtime.inspect` | 发现已注册对象当前可读的叶子路径和类型。 | Swift 可观察存储属性及枚举关联值，复杂计算属性需提供投影。 |
 | `runtime.read` | 读取一个对象的一条确切路径。 | OC 支持指定属性 getter。嵌套模型可投影为字典或数组。 |

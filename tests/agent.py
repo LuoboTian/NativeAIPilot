@@ -146,7 +146,7 @@ def verify(a, b):
     print('{"jsonrpc":"2.0","method":"notifications/initialized"}', file=mcp.stdin, flush=True)
     assert {t["name"] for t in rpc("tools/list")["result"]["tools"]} == OBSERVATIONS | {
         "target.list", "capabilities.list", "ui.tree", "ui.click", "ui.wait", "ui.input", "ui.back", "ui.scroll", "ui.screenshot", "state.read", "state.verify",
-        "ui.watch", "ui.next", "ui.delta", "ui.batch", "agent.run", "modules.list"}
+        "ui.watch", "ui.next", "ui.delta", "ui.batch", "agent.run", "modules.list", "modules.trace"}
     last_state = verify_observations(a, b)
     assert "error" in rpc("tools/call", name="pair", arguments={"alias": "x"})
     assert cli("target.list") == tool("target.list")

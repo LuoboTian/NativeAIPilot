@@ -1,6 +1,7 @@
 # NativeAIPilot 项目文档
 
-- [产品路线图](../ROADMAP.md) · [能力目录与 21 项工具](capabilities.md) · [多 SDK 接入示例](../examples/ModuleDemo/README.md)
+- [产品路线图](../ROADMAP.md) · [能力目录与 22 项工具](capabilities.md) · [多 SDK 接入示例](../examples/ModuleDemo/README.md)
+- [NAP-107 · 跨 SDK 诊断和接口契约](specs/NAP-107.md) · [事件追踪](module-trace.md) · [兼容性检查](../examples/SDKAuthor/README.md) · [真机记录](memory/NAP-107.md)
 - [NAP-106 · 开源接入、规模与物理重连](specs/NAP-106.md) · [真机数据](memory/NAP-106.md)
 - [JUnit 报告](junit.md) · [SDK 作者自检](../examples/SDKAuthor/README.md) · [真机压测复现](benchmark.md)
 - [NAP-105 · 多组件诊断与自动回归](specs/NAP-105.md) · [真机记录](memory/NAP-105.md)

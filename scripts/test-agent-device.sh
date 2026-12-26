@@ -27,7 +27,7 @@ if grep -Eq '_(socket|bind|listen|accept)$' <<<"$imports"; then
   echo "Unexpected socket APIs in device Release" >&2
   exit 1
 fi
-if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|modules\.list|NAPPilotModule|NAP_TICKET|NAP_PORT|PilotDebugSession|ui\.click|state\.read|state\.snapshot|state\.diff|runtime\.inspect|runtime\.read|NAPDebugProperty|PilotRuntimeObject|NAP_OBSERVE|NAP_STREAM|PilotDebug12DeviceStreamC|nap-port-|ui\.delta|ui\.watch|ui\.batch|agent\.run|NAP_SURFACE|NAPPilotSurface|ui\.screenshot|ui\.input|ui\.scroll|ui\.back|SYNTHETIC-SECRET|NAP_OBJC|NAPOCFixture|NAPPilotRuntimeObject|NAPPilotDebugSession|SampleCart|127\.0\.0\.1|No change' "$app"; then
+if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|modules\.list|modules\.trace|NAPPilotModuleEvent|NAPPilotModule|NAP_TICKET|NAP_PORT|PilotDebugSession|ui\.click|state\.read|state\.snapshot|state\.diff|runtime\.inspect|runtime\.read|NAPDebugProperty|PilotRuntimeObject|NAP_OBSERVE|NAP_STREAM|PilotDebug12DeviceStreamC|nap-port-|ui\.delta|ui\.watch|ui\.batch|agent\.run|NAP_SURFACE|NAPPilotSurface|ui\.screenshot|ui\.input|ui\.scroll|ui\.back|SYNTHETIC-SECRET|NAP_OBJC|NAPOCFixture|NAPPilotRuntimeObject|NAPPilotDebugSession|SampleCart|127\.0\.0\.1|No change' "$app"; then
   echo "Debug code found in device Release" >&2
   exit 1
 else

@@ -6,7 +6,7 @@
 
 **已发布 0.1.0-alpha.4** · iOS 15 起 · Swift Package Manager 核心库另支持 macOS 12 起
 
-[完整能力目录与 21 项工具](docs/capabilities.md) · [多 SDK Demo](examples/ModuleDemo/README.md) · [路线图](ROADMAP.md) · [真机记录](docs/memory/NAP-105.md)
+[完整能力目录与 22 项工具](docs/capabilities.md) · [多 SDK Demo](examples/ModuleDemo/README.md) · [路线图](ROADMAP.md) · [真机记录](docs/memory/NAP-107.md)
 
 ## 你可以用它做什么
 
@@ -20,13 +20,15 @@
 
 ### 开发分支的接入与验收工具
 
+- [跨 SDK 诊断](docs/module-trace.md) 用 `modules.trace` 把模块事件和两份快照的差异放在一起，标明哪些环节缺少记录。
+- [接口兼容性检查](examples/SDKAuthor/README.md) 用 `nap-sdk-check --contract` 对比字段类型、依赖和版本，给出升级建议。
 - [JUnit XML](docs/junit.md) 可区分用例失败、设备异常和跳过。报告不写入观察到的字段值。
 - [SDK 作者自检](examples/SDKAuthor/README.md) 提供 Swift 和 OC 模板。Mac 上可离线校验声明、依赖、版本及公开字段变更。
 - [真机规模测试](docs/benchmark.md) 对照 10、50 和 100 个模拟模块，包含 [USB 拔线重连记录](docs/memory/NAP-106.md)。
 
 ## 先试一次故障复现
 
-**develop 预览，尚未发版。** [微光短片](examples/ModuleDemo/README.md) 包含五个独立的模拟 SDK。点「模拟缓存故障」，账号和网络切到第 2 代，缓存、推荐和播放器仍停在第 1 代。点「刷新修复」，检查五个代次重新一致且请求只增加一次。普通运行不需要后端、模型或密钥。
+**develop 预览，尚未发版。** [微光短片](examples/ModuleDemo/README.md) 包含五个独立的模拟 SDK。点「模拟缓存故障」，推荐和播放器都会停在上一代。点「刷新修复」，请求只增加一次。再点「播放器漏更新」，这次只有播放器停在上一代，修复时无需重新请求。普通运行不需要后端、模型或密钥。
 
 ```sh
 git clone --branch develop https://github.com/LuoboTian/NativeAIPilot.git

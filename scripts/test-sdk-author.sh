@@ -17,6 +17,8 @@ swiftc -parse-as-library -DDEBUG -DNAP_DEVICE_QA -I "$build" -Xcc -DDEBUG=1 -Xcc
 "$build/templates" > "$build/templates.json"
 swiftc -parse-as-library -I "$build" tools/nap/SDKCheck.swift "$build/Modules.o" -o "$build/nap-sdk-check"
 "$build/nap-sdk-check" --baseline "$samples/baseline.json" "$build/templates.json"
+"$build/templates" --contract > "$build/templates.contract.json"
+"$build/nap-sdk-check" --contract --baseline "$samples/baseline.contract.json" "$build/templates.contract.json"
 python3 tests/test_sdk_author.py
 
 ios=(-target arm64-apple-ios15.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -DDEBUG -DNAP_DEVICE_QA)

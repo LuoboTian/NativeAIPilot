@@ -77,6 +77,13 @@ public final class ObjectiveCDebugSession: NSObject {
 
     @objc public func start() { start(completion: nil) }
 
+    @objc(recordModule:event:correlation:)
+    @discardableResult
+    public func record(module: String, event: PilotModuleEvent, correlation: UUID) -> Bool {
+        guard let event = PilotModuleEvent(rawValue: event.rawValue) else { return false }
+        return session.record(module: module, event: event, correlation: correlation)
+    }
+
     @objc(startWithCompletion:)
     public func start(completion: (() -> Void)?) {
         guard task == nil else { completion?(); return }
