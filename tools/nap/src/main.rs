@@ -45,12 +45,16 @@ fn schema(method: &str) -> Option<Value> {
             "Wait for exact typed fields in one authorized state.read sample. Returns no observed values."
         }
         "state.snapshot" => "Capture allowlisted state and retain its ID in this session",
-        "state.diff" => {
+        "state.diff" | "modules.trace" => {
             for key in ["beforeId", "afterId"] {
                 props[key] = json!({"type":"string","minLength":1});
             }
             required = json!(["target", "beforeId", "afterId"]);
-            "Compare top-level fields of two state snapshots in the same session"
+            if method == "modules.trace" {
+                "Compare two state snapshots in the same session. Read ordered module events, query-local flow IDs and evidence gaps. Correlation alone cannot establish causation."
+            } else {
+                "Compare top-level fields of two state snapshots in the same session"
+            }
         }
         "runtime.inspect" => {
             "List authorized Swift and Objective-C objects with readable leaf paths and types"
@@ -206,7 +210,7 @@ fn rpc(req: Value) -> Option<Value> {
         }
         Some("ping") => json!({}),
         Some("tools/list") => {
-            json!({"tools":(["target.list","capabilities.list","modules.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.verify","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
+            json!({"tools":(["target.list","capabilities.list","modules.list","modules.trace","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.verify","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
         }
         Some("tools/call") => {
             let method = params["name"].as_str().unwrap_or("");
@@ -316,6 +320,10 @@ mod tests {
         let listed = rpc(json!({"id":1,"method":"tools/list"})).unwrap();
         for (method, args) in [
             ("modules.list", json!({"target":"s"})),
+            (
+                "modules.trace",
+                json!({"target":"s","beforeId":"a","afterId":"b"}),
+            ),
             ("runtime.inspect", json!({"target":"s"})),
             (
                 "runtime.read",

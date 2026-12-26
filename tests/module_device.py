@@ -89,11 +89,54 @@ def check(sid, expected):
     return snapshot
 
 
+def trace(sid, before, after, via=qa.tool):
+    return via("modules.trace", target=sid, beforeId=before["snapshotId"], afterId=after["snapshotId"])
+
+
+def steps(modules, flow=1, **overrides):
+    return [{"module": name, "event": overrides.get(name, "updated"), "flow": flow} for name in modules]
+
+
+def verify_trace(sid, before, after, events, review, via=qa.tool):
+    result = trace(sid, before, after, via)
+    assert result["events"] == events
+    assert result["reviewModules"] == review
+    assert result["coverage"] == ("observed" if events else "missing")
+    assert result["modulesWithoutEvents"] == []
+    assert set(result) <= {"version", "sessionId", "requestId", "added", "removed", "changed",
+                           "events", "reviewModules", "coverage", "modulesWithoutEvents"}
+    expected = sorted(k for k in before["state"] if before["state"][k] != after["state"][k])
+    assert result["changed"] == expected and not result["added"] and not result["removed"]
+
+
+def verify_limits(sid):
+    # Retain both snapshots but roll over the 64-event history.
+    anchor = check(sid, state(1, 1, 1, 0))
+    for _ in range(13):
+        qa.click(sid, "switchAccount")
+    last = check(sid, state(14, 14, 14, 0))
+    truncated = trace(sid, anchor, last)
+    assert truncated["coverage"] == "truncated" and len(truncated["events"]) == 64
+    for _ in range(16):
+        assert "snapshotId" in qa.cli("state.snapshot", target=sid)
+    assert trace(sid, anchor, last)["error"] == "staleSnapshot"
+    fresh = check(sid, state(14, 14, 14, 0))
+    qa.click(sid, "reset")
+    reset = check(sid, state(1, 1, 1, 0))
+    verify_trace(sid, fresh, reset, steps(GRAPH), [])
+    return fresh, reset
+
+
 def workflow(sid, rounds, results):
     verify_catalog(sid, set(GRAPH))
     assert qa.cli("runtime.read", target=sid, objectId="network", property="private")["error"] == "unavailableProperty"
-    qa.wait_for(lambda: len(qa.cli("ui.tree", target=sid).get("nodes", [])) == 5)
-    check(sid, state(1, 1, 1, 0))
+    assert "modules.trace" in qa.cli("capabilities.list", target=sid)["methods"]
+    qa.wait_for(lambda: len(qa.cli("ui.tree", target=sid).get("nodes", [])) == 6)
+    initial = check(sid, state(1, 1, 1, 0))
+    second = qa.cli("state.snapshot", target=sid)
+    verify_trace(sid, initial, second, [], [])
+    assert trace(sid, second, initial)["error"] == "staleSnapshot"
+    assert trace("device", initial, second, qa.cli)["error"] == "sessionRequired"
     for number in range(rounds):
         qa.click(sid, "switchAccount")
         before = check(sid, state(2, 2, 2, 0))
@@ -103,6 +146,8 @@ def workflow(sid, rounds, results):
         stale = check(sid, state(3, 2, 2, 1))
         assert qa.compare(sid, before, stale)["changed"] == [
             "account.generation", "cache.hits", "network.generation"]
+        cache_events = steps(GRAPH, cache="reused")
+        verify_trace(sid, before, stale, cache_events, ["cache"])
         repair = dict(when="缓存未同步", action="ui.click", nodeId="repair", expect="全部同步")
         result = qa.cli("agent.run", target=sid, steps=[repair], goal="全部同步")
         assert result.get("completed") == [0], result
@@ -111,10 +156,27 @@ def workflow(sid, rounds, results):
             "cache.generation", "feed.generation", "network.requests", "player.generation"]
         assert qa.tool("agent.run", target=sid, steps=[repair], goal="全部同步")["completed"] == []
         assert qa.cli("runtime.read", target=sid, objectId="network", property="requests")["value"] == 3
+        recovered = ["network", "cache", "feed", "player"]
+        verify_trace(sid, stale, restored, steps(recovered), [], qa.cli)
+        verify_trace(sid, before, restored, cache_events + steps(recovered, 2), ["cache"])
+
+        qa.click(sid, "simulateStalePlayer", qa.tool)
+        player = check(sid, {**state(4, 4, 4, 1), "player.generation": 3})
+        verify_trace(sid, restored, player, steps(GRAPH, player="skipped"), ["player"], qa.cli)
+        replay = dict(when="播放器未同步", action="ui.click", nodeId="repair", expect="全部同步")
+        assert qa.tool("agent.run", target=sid, steps=[replay], goal="全部同步")["completed"] == [0]
+        synced = check(sid, state(4, 4, 4, 1))
+        verify_trace(sid, player, synced, steps(["player"]), [])
+        assert qa.compare(sid, player, synced)["changed"] == ["player.generation"]
+        assert qa.cli("agent.run", target=sid, steps=[replay], goal="全部同步")["completed"] == []
+        assert qa.cli("runtime.read", target=sid, objectId="network", property="requests")["value"] == 4
+        # Query a closed interval after later actions. New events must stay out.
+        verify_trace(sid, before, stale, cache_events, ["cache"], qa.cli)
         qa.click(sid, "reset", qa.tool)
         check(sid, state(1, 1, 1, 0))
         if number + 1 < rounds:
             results.record()  # The last round includes session teardown.
+    return verify_limits(sid)
 
 
 def execute(args, results):
@@ -126,14 +188,20 @@ def execute(args, results):
             with sp.Popen([qa.NAP, "mcp"], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL, text=True) as qa.mcp:
                 try:
                     qa.rpc("initialize", protocolVersion="2025-06-18")
-                    assert "modules.list" in {t["name"] for t in qa.rpc("tools/list")["result"]["tools"]}
+                    assert {"modules.list", "modules.trace"} <= {t["name"] for t in qa.rpc("tools/list")["result"]["tools"]}
+                    previous = None
                     for mode in ("swift", "objc"):
                         with session(args.device, mode) as sid:
-                            workflow(sid, args.rounds, results)
+                            if previous:
+                                assert trace(sid, *previous)["error"] == "staleSnapshot"
+                            previous = workflow(sid, args.rounds, results)
+                        assert trace(sid, *previous)["error"] == "offline"
                         results.record()
-                        print("PASS", mode, args.rounds, "rounds, discovery, fault, repair, no replay, reset", flush=True)
+                        print("PASS", mode, args.rounds, "rounds, cache/player traces, repairs, no replay, limits", flush=True)
                     with session(args.device, "limited") as sid:
                         verify_catalog(sid, {"feed", "player"})
+                        assert "modules.trace" not in qa.cli("capabilities.list", target=sid)["methods"]
+                        assert trace(sid, *previous)["error"] == "denied"
                         assert set(qa.cli("state.read", target=sid)["state"]) == {
                             "feed.generation", "player.generation", "player.playing"}
                         assert qa.cli("runtime.read", target=sid, objectId="network",

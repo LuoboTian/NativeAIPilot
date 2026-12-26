@@ -42,11 +42,20 @@ struct ModuleDemo: App {
 final class ModuleModel: ObservableObject {
     let lab = StreamLab()
     @Published private(set) var revision = 0
-    var isStale: Bool { lab.account.generation != lab.cache.generation }
-    var status: String { isStale ? "缓存未同步" : "全部同步" }
+    var staleCache: Bool { lab.account.generation != lab.cache.generation }
+    var isStale: Bool { staleCache || lab.feed.generation != lab.player.generation }
+    var status: String {
+        if staleCache { return "缓存未同步" }
+        return isStale ? "播放器未同步" : "全部同步"
+    }
+    var hint: String {
+        if staleCache { return "仍在使用旧缓存，修复时重新请求推荐。" }
+        return isStale ? "推荐已更新，修复时仅同步播放器。" : "切换账号或模拟故障，观察下方数据。"
+    }
 
     func switchAccount() { lab.switchAccount(); revision += 1 }
     func simulateStaleCache() { lab.simulateStaleCache(); revision += 1 }
+    func simulateStalePlayer() { lab.simulateStalePlayer(); revision += 1 }
     func repair() { lab.repair(); revision += 1 }
     func reset() { lab.reset(); revision += 1 }
 }
@@ -99,16 +108,31 @@ extension ModuleModel {
                 try await session.connect()
                 return
             }
-            let methods = Set(mode == "limited" ? read : read + ["ui.tree", "ui.click", "ui.wait", "ui.batch", "agent.run"])
+            let methods = Set(mode == "limited" ? read : read + [
+                "modules.trace", "ui.tree", "ui.click", "ui.wait", "ui.batch", "agent.run"
+            ])
             let session = PilotDebugSession(modules: try catalog(), authorize: methods.contains) { _ in
                 PilotPage(revision: String(self.revision), nodes: [
                     PilotNode("status", role: "label", label: self.status),
                     PilotNode("switchAccount", role: "button", label: "切换账号", action: self.switchAccount),
                     PilotNode("simulateStaleCache", role: "button", label: "模拟缓存故障", action: self.simulateStaleCache),
+                    PilotNode("simulateStalePlayer", role: "button", label: "播放器漏更新", action: self.simulateStalePlayer),
                     PilotNode("repair", role: "button", label: "刷新修复", enabled: self.isStale, action: self.repair),
                     PilotNode("reset", role: "button", label: "重置", action: self.reset)
                 ])
             }
+            if methods.contains("modules.trace") {
+                lab.onStep = { [weak session] module, event, correlation in
+                    let kind: PilotModuleEvent
+                    switch event {
+                    case .updated: kind = .updated
+                    case .reused: kind = .reused
+                    case .skipped: kind = .skipped
+                    }
+                    _ = session?.record(module: module, event: kind, correlation: correlation)
+                }
+            }
+            defer { lab.onStep = nil }
             try await session.connect()
         } catch { print("ModuleDemo QA connection ended") }
     }
@@ -123,11 +147,15 @@ struct OCView: UIViewControllerRepresentable {
                 switch id {
                 case "switchAccount": model.switchAccount()
                 case "simulateStaleCache": model.simulateStaleCache()
+                case "simulateStalePlayer": model.simulateStalePlayer()
                 case "repair": model.repair()
                 case "reset": model.reset()
                 default: break
                 }
             }, status: { model.status }) else { throw PilotModules.Failure.invalidDeclaration }
+            model.lab.onStep = { [weak panel] module, event, correlation in
+                panel?.record(module: module, event: event.rawValue, correlation: correlation)
+            }
             return panel
         } catch {
             return UIHostingController(rootView: Text("模块配置无效"))

@@ -21,10 +21,17 @@ struct ModuleScreen: View {
                 }
 
                 preview
+                Button(action: model.switchAccount) {
+                    Label("切换账号", systemImage: "person.2")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.indigo, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundColor(.white)
+                }
+                .accessibilityIdentifier("switchAccount")
                 if typeSize.isAccessibilitySize {
-                    VStack { controls }
+                    VStack { faults }
                 } else {
-                    HStack(spacing: 12) { controls }
+                    HStack(spacing: 12) { faults }
                 }
                 status
                 diagnostics
@@ -55,20 +62,13 @@ struct ModuleScreen: View {
         }
         .foregroundColor(.white)
         .padding(18)
-        .frame(minHeight: 180, alignment: .bottom)
+        .frame(minHeight: 154, alignment: .bottom)
         .background(LakeScene(dusk: dusk))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var controls: some View {
-        Button(action: model.switchAccount) {
-            Label("切换账号", systemImage: "person.2")
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.indigo, in: RoundedRectangle(cornerRadius: 12))
-                .foregroundColor(.white)
-        }
-        .accessibilityIdentifier("switchAccount")
+    @ViewBuilder private var faults: some View {
         Button(action: model.simulateStaleCache) {
             Label("模拟缓存故障", systemImage: "bolt.slash")
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -76,15 +76,22 @@ struct ModuleScreen: View {
                 .foregroundColor(.primary)
         }
         .accessibilityIdentifier("simulateStaleCache")
+        Button(action: model.simulateStalePlayer) {
+            Label("播放器漏更新", systemImage: "play.slash")
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color.indigo.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
+                .foregroundColor(.primary)
+        }
+        .accessibilityIdentifier("simulateStalePlayer")
     }
 
     private var status: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Label(model.isStale ? "缓存未同步" : "全部同步",
+                Label(model.status,
                       systemImage: model.isStale ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                     .font(.headline)
-                Text(model.isStale ? "账号已切换，仍在播放旧内容。" : "切换账号或模拟故障，观察下方数据。")
+                Text(model.hint)
                     .font(.subheadline).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

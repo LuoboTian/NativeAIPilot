@@ -31,12 +31,12 @@
         _action = [action copy];
         _status = [status copy];
         NSSet *methods = [NSSet setWithArray:@[
-            @"capabilities.list", @"modules.list", @"runtime.inspect", @"runtime.read",
+            @"capabilities.list", @"modules.list", @"modules.trace", @"runtime.inspect", @"runtime.read",
             @"state.read", @"state.snapshot", @"state.diff", @"ui.tree", @"ui.wait",
             @"ui.click", @"ui.batch", @"agent.run"
         ]];
         NSSet *controls = [NSSet setWithArray:@[
-            @"status", @"switchAccount", @"simulateStaleCache", @"repair", @"reset"
+            @"status", @"switchAccount", @"simulateStaleCache", @"simulateStalePlayer", @"repair", @"reset"
         ]];
         __weak OCPanel *owner = self;
         _session = [[NAPPilotDebugSession alloc] initWithModules:modules
@@ -47,6 +47,15 @@
             }];
     }
     return self;
+}
+
+- (void)recordModule:(NSString *)module event:(NSString *)event correlation:(NSUUID *)correlation {
+    NAPPilotModuleEvent kind;
+    if ([event isEqualToString:@"updated"]) kind = NAPPilotModuleEventUpdated;
+    else if ([event isEqualToString:@"reused"]) kind = NAPPilotModuleEventReused;
+    else if ([event isEqualToString:@"skipped"]) kind = NAPPilotModuleEventSkipped;
+    else return;
+    [_session recordModule:module event:kind correlation:correlation];
 }
 
 - (UILabel *)label:(NSString *)text style:(UIFontTextStyle)style {
@@ -101,11 +110,12 @@
     change.backgroundColor = UIColor.systemIndigoColor;
     [change setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     UIButton *fault = [self button:@"模拟缓存故障" identifier:@"simulateStaleCache"];
+    UIButton *playerFault = [self button:@"播放器漏更新" identifier:@"simulateStalePlayer"];
     _repair = [self button:@"刷新修复" identifier:@"repair"];
     UIButton *reset = [self button:@"重置" identifier:@"reset"];
     reset.backgroundColor = UIColor.clearColor;
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        title, subtitle, card, change, fault, _repair, reset
+        title, subtitle, card, change, fault, playerFault, _repair, reset
     ]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
@@ -137,11 +147,13 @@
 
 - (void)refresh {
     _summary.text = _status();
-    BOOL stale = [_summary.text isEqualToString:@"缓存未同步"];
-    _summary.textColor = stale ? UIColor.systemRedColor : UIColor.labelColor;
-    _hint.text = stale ? @"账号已切换，推荐和播放器仍在使用旧缓存。请刷新修复。"
-                       : @"切换账号或模拟缓存故障，通过快照对比各模块的变化。";
-    _repair.enabled = stale;
+    BOOL cache = [_summary.text isEqualToString:@"缓存未同步"];
+    BOOL player = [_summary.text isEqualToString:@"播放器未同步"];
+    _summary.textColor = cache || player ? UIColor.systemRedColor : UIColor.labelColor;
+    if (cache) _hint.text = @"仍在使用旧缓存，修复时重新请求推荐。";
+    else if (player) _hint.text = @"推荐已更新，修复时仅同步播放器。";
+    else _hint.text = @"切换账号或模拟故障，通过快照对比各模块的变化。";
+    _repair.enabled = cache || player;
 }
 
 - (void)viewDidAppear:(BOOL)animated {

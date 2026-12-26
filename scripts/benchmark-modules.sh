@@ -28,7 +28,7 @@ for variant in baseline qa; do
       "${sign[@]}" "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$swift_flags" \
       "GCC_PREPROCESSOR_DEFINITIONS=$objc_flags" build
     app="$build/Build/Products/Debug-iphoneos/ModuleDemo.app"
-    if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAPPilotModule|PilotDebugSession|modules\.list' "$app"; then
+    if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAPPilotModule|PilotDebugSession|modules\.list|modules\.trace|NAPPilotModuleEvent' "$app"; then
         [[ "$variant" = qa ]] || { echo 'Unexpected QA code in baseline' >&2; exit 1; }
     else
         [[ $? = 1 && "$variant" = baseline ]] || { echo 'Missing QA code' >&2; exit 1; }

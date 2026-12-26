@@ -15,7 +15,7 @@ esac
 build=.build/module-demo
 mkdir -p "$build"
 swift test --package-path examples/ModuleDemo/Mocks --scratch-path "$build/mocks"
-swiftc -parse-as-library -DDEBUG -DNAP_DEVICE_QA sdk/ios/PilotDebug/Modules.swift \
+swiftc -parse-as-library -DDEBUG -DNAP_DEVICE_QA sdk/ios/PilotDebug/{Modules,Observation}.swift \
     tests/ModuleTests.swift -o "$build/graph"
 "$build/graph"
 python3 tests/test_audit.py
@@ -24,7 +24,7 @@ common=(-quiet -project examples/ModuleDemo/ModuleDemo.xcodeproj -scheme ModuleD
 check_isolation() {
   local app="$build/Build/Products/$1-iphoneos/ModuleDemo.app"
   test -x "$app/ModuleDemo"
-  if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAP_MODULE_MODE|NAP_BENCH_MODE|NAPReadBenchmarkMemory|NAPIndexMetrics|NAPPilotModule|NAPPilotDebugSession|PilotDebugSession|modules\.list|runtime\.inspect|state\.snapshot|NAPDebugProperty|nap-port-' "$app"; then
+  if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAP_MODULE_MODE|NAP_BENCH_MODE|NAPReadBenchmarkMemory|NAPIndexMetrics|NAPPilotModule|NAPPilotDebugSession|PilotDebugSession|modules\.list|modules\.trace|NAPPilotModuleEvent|runtime\.inspect|state\.snapshot|NAPDebugProperty|nap-port-' "$app"; then
     echo "Unexpected QA code in $1" >&2
     exit 1
   else
