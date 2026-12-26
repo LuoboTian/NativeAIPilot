@@ -7,6 +7,11 @@ Each release lists integration changes and any required migration steps.
 
 ## Unreleased
 
+- Add [Pilot Studio](examples/AssistantDemo/README.md), an offline iPhone
+  example with Swift and Objective-C services. Review a proposed query in the
+  app or look up today's opening hours through a Swift App Intent. The sample
+  includes permission checks and a separate device QA build.
+
 - Trace ordered Swift and Objective-C module events between state snapshots
   with [`modules.trace`](docs/module-trace.md). The five-SDK demo now covers
   stale cache reuse and a dropped playback update. Event groups use local

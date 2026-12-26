@@ -20,6 +20,7 @@ Expose approved, read-only Swift and Objective-C services to assistants and Shor
 
 ### Developer preview on develop
 
+- [Try Pilot Studio](examples/AssistantDemo/README.md) on iOS 16+. Ask for opening hours, pick a day and review the query. Run today's lookup from Shortcuts, then switch between Swift and Objective-C. The sample uses an offline model fixture and a fictional schedule.
 - [Trace an update across SDKs](docs/module-trace.md) with `modules.trace`. Check the event order between two snapshots and see whether the cache reused data or the player skipped an update.
 - [Check upgrade compatibility](examples/SDKAuthor/README.md) with `nap-sdk-check --contract`. Compare public field types, dependencies and version pins. Each change includes a suggested next step.
 - [Export JUnit XML](docs/junit.md) from iPhone regression runs with `--junit PATH`. Distinguish failed expectations, infrastructure errors and skipped cases without recording observed values.

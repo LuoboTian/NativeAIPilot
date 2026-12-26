@@ -20,6 +20,7 @@
 
 ### 开发分支的接入与验收工具
 
+- [Pilot Studio 离线示例](examples/AssistantDemo/README.md) 在 iOS 16 及以上可用。问「工作室几点开门」，补选日期后确认。再从系统快捷指令查询今天，切换 Swift 和 OC 实现比较两条路径。示例使用模拟模型和虚构时间表。
 - [跨 SDK 诊断](docs/module-trace.md) 用 `modules.trace` 把模块事件和两份快照的差异放在一起，标明哪些环节缺少记录。
 - [接口兼容性检查](examples/SDKAuthor/README.md) 用 `nap-sdk-check --contract` 对比字段类型、依赖和版本，给出升级建议。
 - [JUnit XML](docs/junit.md) 可区分用例失败、设备异常和跳过。报告不写入观察到的字段值。
