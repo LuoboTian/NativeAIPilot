@@ -4,6 +4,8 @@ PilotDebug is an experimental Swift Package Manager product available in `0.1.0-
 
 The development host also supports [read-only checks across launches and operator pause](agent-audit.md) with an existing alpha.4 QA app. Build the host from this branch for those commands.
 
+For a multi-SDK catalog, build both ends from develop and follow [ModuleDemo](../examples/ModuleDemo/README.md).
+
 ## Run the physical device tests
 
 ```sh

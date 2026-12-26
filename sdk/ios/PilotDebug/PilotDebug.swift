@@ -106,6 +106,7 @@ import UIKit
     private let page: (UIWindow) -> PilotPage
     private let state: (() throws -> Data)?
     private let runtime: [String: PilotRuntimeObject]
+    private var modules: PilotModules?
     private var history = StateHistory()
     private let updates = PageUpdates()
     private var streaming = false
@@ -124,6 +125,27 @@ import UIKit
         self.state = state
         self.runtime = runtime
         self.page = page
+    }
+
+    /// Modules share one session and one main-actor capture. Method authorization
+    /// is checked per request, including for the implicit reads used by state.
+    public convenience init(modules: PilotModules, authorize: @escaping (String) -> Bool,
+                            page: ((UIWindow) -> PilotPage)? = nil) {
+        let roots = modules.visible.mapValues { module in
+            PilotRuntimeObject(allowed: module.fields) { module.object }
+        }
+        self.init(authorize: { method in
+            guard authorize(method) else { return false }
+            switch method {
+            case "modules.list": return authorize("runtime.inspect")
+            case "state.read", "state.snapshot", "state.diff":
+                return authorize("runtime.inspect") && authorize("runtime.read")
+            case "runtime.inspect", "runtime.read", "capabilities.list": return true
+            default: return page != nil
+            }
+        }, state: { try PilotRuntimeObject.capture(roots, requireAll: true) },
+           runtime: roots, page: page ?? { _ in PilotPage(revision: "", nodes: []) })
+        self.modules = modules
     }
 
     /// Read-only session for a dedicated test model, without a UI adapter or state DTO.
@@ -364,12 +386,17 @@ import UIKit
                 if visible.capture != nil { ops.append("ui.screenshot") }
             }
             if state != nil { ops += ["state.read", "state.snapshot", "state.diff"] }
+            if modules != nil { ops.append("modules.list") }
             if !runtime.isEmpty { ops += ["runtime.inspect", "runtime.read"] }
             return ["methods": ops.filter(permitted), "activeWindows": windows.count]
         }
         guard windows.count == 1, let window = windows.first else {
             clearObservations()
             return ["error": windows.isEmpty ? "inactive" : "ambiguousWindow"]
+        }
+        if op == "modules.list" {
+            guard let modules else { return ["error": "unsupported"] }
+            return ["modules": modules.inventory]
         }
         if op == "runtime.inspect" || op == "runtime.read" {
             guard !runtime.isEmpty else { return ["error": "unsupported"] }

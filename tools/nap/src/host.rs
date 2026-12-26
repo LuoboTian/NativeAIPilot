@@ -285,6 +285,7 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
                 | "ui.input"
                 | "ui.scroll"
                 | "ui.screenshot"
+                | "modules.list"
                 | "state.verify"
                 | "state.snapshot"
                 | "state.diff"
@@ -447,6 +448,46 @@ pub async fn run(path: std::path::PathBuf) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use tokio_tungstenite::connect_async;
+
+    #[tokio::test]
+    async fn module_inventory_is_read_only_and_requires_an_exact_session() {
+        let db = Host::default();
+        let sid = id();
+        let (jobs, mut rx) = mpsc::channel::<Job>(1);
+        let peer = Arc::new(Peer {
+            events: watch::channel((false, 0)).1,
+            info: json!({"sessionId":sid,"alias":"demo"}),
+            jobs,
+            gate: Default::default(),
+            revoke: Mutex::new(None),
+            writer: Default::default(),
+        });
+        peer.gate.lock().unwrap().set_paused(true);
+        db.lock().unwrap().peers.insert(sid.clone(), peer);
+        let list = |args: Value| route(db.clone(), 0, json!({"method":"modules.list","args":args}));
+        assert_eq!(
+            list(json!({"target":"demo"})).await,
+            error("sessionRequired")
+        );
+        assert_eq!(
+            list(json!({"target":sid,"module":"a"})).await,
+            error("invalidArguments")
+        );
+        assert!(rx.try_recv().is_err());
+        let inventory =
+            json!({"modules":[{"id":"a","version":"1.0.0","dependencies":[],"fields":["count"]}]});
+        let (reply, _) = tokio::join!(list(json!({"target":sid})), async {
+            let (cmd, tx, _) = timeout(Duration::from_secs(1), rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(cmd["method"], "modules.list");
+            assert_eq!(cmd["sessionId"], sid);
+            assert_eq!(cmd.as_object().unwrap().len(), 4);
+            tx.send(inventory.clone()).unwrap();
+        });
+        assert_eq!(reply, inventory);
+    }
 
     #[tokio::test]
     async fn pairing_contention_and_lost_reply() {

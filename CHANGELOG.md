@@ -7,10 +7,15 @@ Each release lists integration changes and any required migration steps.
 
 ## Unreleased
 
+- Add a Swift and Objective-C module catalog to PilotDebug, plus the
+  `modules.list` CLI and MCP tool. Use matching app and host revisions for
+  this feature. [ModuleDemo](examples/ModuleDemo/README.md) reproduces a
+  stale cache across five mock SDKs with a physical iPhone test suite.
+
 - Add host-side `state.verify` for CLI and MCP, an opt-in USB audit runner
   with redacted reports, and local pause and resume for action plans.
   [Usage](docs/agent-audit.md) covers existing alpha.4 QA builds.
-  No iOS SDK changes are required.
+  These host-only features require no iOS SDK changes.
 
 ## 0.1.0-alpha.4 — 2026-12-26
 

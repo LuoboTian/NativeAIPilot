@@ -33,6 +33,9 @@ fn schema(method: &str) -> Option<Value> {
             "List paired app sessions"
         }
         "capabilities.list" => "List currently authorized methods and window count",
+        "modules.list" => {
+            "List authorized module IDs, versions, dependencies and fields without reading values"
+        }
         "state.read" => "Read allowlisted app state",
         "state.verify" => {
             props["expect"] = verify::schema();
@@ -203,7 +206,7 @@ fn rpc(req: Value) -> Option<Value> {
         }
         Some("ping") => json!({}),
         Some("tools/list") => {
-            json!({"tools":(["target.list","capabilities.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.verify","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
+            json!({"tools":(["target.list","capabilities.list","modules.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.verify","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
         }
         Some("tools/call") => {
             let method = params["name"].as_str().unwrap_or("");
@@ -312,6 +315,7 @@ mod tests {
     fn observation_tools_validate_required_fields_and_reject_extra_arguments() {
         let listed = rpc(json!({"id":1,"method":"tools/list"})).unwrap();
         for (method, args) in [
+            ("modules.list", json!({"target":"s"})),
             ("runtime.inspect", json!({"target":"s"})),
             (
                 "runtime.read",

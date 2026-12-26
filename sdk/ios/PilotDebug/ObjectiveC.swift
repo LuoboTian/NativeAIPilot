@@ -24,6 +24,19 @@ public final class ObjectiveCDebugSession: NSObject {
     private let session: PilotDebugSession
     private var task: Task<Void, Never>?
 
+    @objc(initWithModules:authorize:)
+    public init(modules: PilotModules, authorize: @escaping (String) -> Bool) {
+        session = PilotDebugSession(modules: modules, authorize: authorize)
+    }
+
+    @objc(initWithModules:authorize:allowedControls:revision:)
+    public init(modules: PilotModules, authorize: @escaping (String) -> Bool,
+                allowedControls: Set<String>, revision: @escaping () -> String) {
+        session = PilotDebugSession(modules: modules, authorize: authorize) { window in
+            .uiKit(window, allowed: allowedControls, revision: revision())
+        }
+    }
+
     @objc(initObservingObject:named:)
     public convenience init(observing object: NSObject, named name: String) {
         self.init(observing: [name: ObjectiveCRuntimeObject(object: object, allowedPaths: nil)],
