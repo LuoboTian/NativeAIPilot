@@ -7,6 +7,11 @@ Each release lists integration changes and any required migration steps.
 
 ## Unreleased
 
+- Add private [JUnit reports](docs/junit.md) to the audit and device runners,
+  [Swift and Objective-C author checks](examples/SDKAuthor/README.md) for
+  catalog changes, and an opt-in [on-device benchmark](docs/benchmark.md).
+  The benchmark is confined to the synthetic ModuleDemo.
+
 - Add a Swift and Objective-C module catalog to PilotDebug, plus the
   `modules.list` CLI and MCP tool. Use matching app and host revisions for
   this feature. [ModuleDemo](examples/ModuleDemo/README.md) reproduces a

@@ -10,6 +10,8 @@
 
 **版本选择**　[0.1.0-alpha.4](../CHANGELOG.md) 提供五个应用模块、生成器和 19 项 QA 工具。开发分支的 Mac 主机增加 `state.verify`、跨重启核验和人工接管，可沿用 alpha.4 QA 包。开发分支的 `modules.list` 和多模块注册还需同步更新 QA 包。下文列出的 21 项工具以开发分支为准。
 
+开发分支另提供 [JUnit 报告](junit.md)、[SDK 作者自检和版本基线](../examples/SDKAuthor/README.md) 与 [真机规模测量](benchmark.md)。这些是本地测试工具，未新增 MCP 权限。
+
 ## 在 App 内复用原生查询
 
 iOS 15 起，Swift Package Manager 可按产品添加，CocoaPods 可选 `NativeAIPilot/<子模块>`。下表的类型在两种语言中共用。查看 [接入指南](integration.md) 和 [Pod 配置](../NativeAIPilot.podspec)。
@@ -108,4 +110,4 @@ nap state.verify '{"target":"SESSION","expect":{"account.generation":2,"network.
 
 **本机控制**　在开发分支可通过 CLI 调用 `nap pause` 和 `nap resume`，参数同为 `'{"target":"SESSION"}'`。暂停阻止后续动作，保留授权读取。恢复后重新获取快照并另行启动计划。动作结果未知时先核查状态，不自动重放。彻底结束会话用 `nap revoke`。这些控制命令不在 MCP 清单中。[操作说明](agent-audit.md)
 
-**验证范围**　[工具定义](../tools/nap/src/main.rs) · [页面与截图](memory/NAP-101-UI.md) · [运行时和配对](memory/NAP-102.md) · [实时执行与延迟](memory/NAP-103.md)。当前示例覆盖显式接入的自有 QA App。开放式自主探索、跨应用操作和自动根因判定不属于当前交付范围。大规模 SDK 接入的启动、内存和持续运行成本仍待独立验证。
+**验证范围**　[工具定义](../tools/nap/src/main.rs) · [页面与截图](memory/NAP-101-UI.md) · [运行时和配对](memory/NAP-102.md) · [实时执行与延迟](memory/NAP-103.md)。当前示例覆盖显式接入的自有 QA App。开放式自主探索、跨应用操作和自动根因判定不属于当前交付范围。[合成规模数据](memory/NAP-106.md) 覆盖 10、50、100 个模块，真实 SDK 的长期性能仍需接入方自行验证。

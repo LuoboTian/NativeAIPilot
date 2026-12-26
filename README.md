@@ -18,6 +18,12 @@ Expose approved, read-only Swift and Objective-C services to assistants and Shor
 | System shortcuts | Route generated Swift App Intents to existing native services. [Intent adapter](examples/ios/PilotIntentHost.swift) |
 | SDK tooling | Generate registration code and tool descriptions with the [Swift plugin](examples/QuickStart/Plugin) or [Objective-C build phase](examples/PodDemo). |
 
+### Developer preview on develop
+
+- [Export JUnit XML](docs/junit.md) from iPhone regression runs with `--junit PATH`. Distinguish failed expectations, infrastructure errors and skipped cases without recording observed values.
+- [Copy a Swift or Objective-C SDK adapter](examples/SDKAuthor/README.md) and run `./scripts/test-sdk-author.sh` on a Mac. Check module names, dependencies, pinned versions and exposed fields before integration.
+- [Measure on a paired iPhone](docs/benchmark.md) with 10, 50 and 100 synthetic modules. [Results](docs/memory/NAP-106.md) include USB disconnect and re-pair checks.
+
 ## Reproduce stale content across five SDKs
 
 **Unreleased develop preview.** A mock feed switches accounts but reuses cached content. The account and network move to generation 2 while the cache, feed and player stay at 1. Refresh once and check that all five agree. No backend, model or API key required.
