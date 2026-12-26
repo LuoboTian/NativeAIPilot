@@ -6,20 +6,35 @@ import PilotDebug
 
 @main
 struct ModuleDemo: App {
+#if DEBUG && NAP_BENCHMARK
+    private let benchmark = ModuleBenchmark()
+#endif
     @StateObject private var model = ModuleModel()
 
     var body: some Scene {
         WindowGroup {
-#if DEBUG && NAP_DEVICE_QA
-            if model.mode == "objc" {
-                OCView(model: model)
+#if DEBUG && NAP_BENCHMARK
+            if let benchmark {
+                BenchmarkScreen(benchmark: benchmark)
             } else {
-                ModuleScreen(model: model).task { await model.connect() }
+                content
             }
 #else
-            ModuleScreen(model: model)
+            content
 #endif
         }
+    }
+
+    @ViewBuilder private var content: some View {
+#if DEBUG && NAP_DEVICE_QA
+        if model.mode == "objc" {
+            OCView(model: model)
+        } else {
+            ModuleScreen(model: model).task { await model.connect() }
+        }
+#else
+        ModuleScreen(model: model)
+#endif
     }
 }
 
@@ -69,6 +84,21 @@ extension ModuleModel {
         do {
             let read = ["capabilities.list", "modules.list", "runtime.inspect", "runtime.read",
                         "state.read", "state.snapshot", "state.diff"]
+            if mode == "author" {
+                // Use the exact same files developers copy from SDKAuthor.
+                let search = SearchMetrics()
+                let index = NAPIndexMetrics()
+                defer { withExtendedLifetime((search, index)) {} }
+                search.queries = 1
+                index.documents = 12
+                guard let upstream = StreamAdapters.indexModule(index) as? PilotModule
+                else { throw PilotModules.Failure.invalidDeclaration }
+                let catalog = try PilotModules([upstream, search.module(dependencies: ["index"])],
+                                               allowing: ["search", "index"])
+                let session = PilotDebugSession(modules: catalog, authorize: read.contains)
+                try await session.connect()
+                return
+            }
             let methods = Set(mode == "limited" ? read : read + ["ui.tree", "ui.click", "ui.wait", "ui.batch", "agent.run"])
             let session = PilotDebugSession(modules: try catalog(), authorize: methods.contains) { _ in
                 PilotPage(revision: String(self.revision), nodes: [

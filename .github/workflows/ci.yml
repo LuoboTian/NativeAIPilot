@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  modules:
-    runs-on: macos-26
-    timeout-minutes: 20
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,6 +22,17 @@ jobs:
           cargo fmt --manifest-path tools/nap/Cargo.toml --check
           cargo clippy --locked --manifest-path tools/nap/Cargo.toml --all-targets -- -D warnings
           cargo test --locked --manifest-path tools/nap/Cargo.toml
+      - name: Check JUnit classification and redaction
+        run: python3 tests/test_audit.py
+  modules:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check native SDK author templates and compatibility
+        run: ./scripts/test-sdk-author.sh
       - name: Test mock SDKs and build for iPhone without signing
         run: ./scripts/test-modules.sh --build-only
   ios:

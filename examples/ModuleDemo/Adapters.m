@@ -3,6 +3,7 @@
 @import PilotDebug;
 
 @implementation StreamAdapters
++ (NSObject *)indexModule:(NAPIndexMetrics *)index { return [index module]; }
 + (NSArray<NSObject *> *)modulesForNetwork:(NSObject *)network cache:(NSObject *)cache {
     return @[
         [[NAPPilotModule alloc] initWithID:@"network" version:@"2.1.0" dependencies:@[@"account"]
