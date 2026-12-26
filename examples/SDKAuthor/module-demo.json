@@ -1,0 +1,9 @@
+{
+  "modules": [
+    {"id":"account","version":"1.0.0","dependencies":[],"fields":["generation"]},
+    {"id":"cache","version":"1.2.0","dependencies":["network"],"fields":["generation","hits"]},
+    {"id":"feed","version":"3.0.0","dependencies":["cache","network"],"fields":["generation"]},
+    {"id":"network","version":"2.1.0","dependencies":["account"],"fields":["generation","requests"]},
+    {"id":"player","version":"1.8.0","dependencies":["feed"],"fields":["generation","playing"]}
+  ]
+}

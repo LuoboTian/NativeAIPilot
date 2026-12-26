@@ -11,6 +11,8 @@ import tempfile
 import time
 from uuid import UUID, uuid4
 
+import nap_junit
+
 
 def unique(pairs):
     result = dict(pairs)
@@ -108,8 +110,11 @@ def run(args, steps, env):
                     "readTimeout", "notStable", "stateMismatch", "busy", "launchFailed", "launchTimeout",
                     "invalidSession", "revokeFailed", "bridgeFailed", "hostUnavailable", "invalidArguments"
                 ) else "readFailed"
-                for item in result.get("failed", []):
-                    if item.get("field") in step["expect"] and item.get("reason") in ("missing", "wrongType", "mismatch"):
+                failures = result.get("failed", [])
+                for item in failures if isinstance(failures, list) else []:
+                    if not isinstance(item, dict) or not isinstance(item.get("field"), str):
+                        continue
+                    if item["field"] in step["expect"] and item.get("reason") in ("missing", "wrongType", "mismatch"):
                         check.setdefault("failed", []).append({
                             "fieldIndex": list(step["expect"]).index(item["field"]) + 1, "reason": item["reason"]})
                 return report
@@ -117,46 +122,71 @@ def run(args, steps, env):
     return report
 
 
+def execute(args, steps):
+    with tempfile.TemporaryDirectory(dir="/tmp") as home:
+        env = {**os.environ, "NAP_HOME": home}
+        host = sp.Popen([args.nap, "host"], env=env, stderr=sp.DEVNULL)
+        try:
+            for _ in range(100):
+                if Path(home, "host.sock").exists():
+                    return run(args, steps, env)
+                if host.poll() is not None:
+                    break
+                time.sleep(.05)
+            raise OSError
+        finally:
+            stop(host)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=1)
-    parser.add_argument("--device", required=True)
-    parser.add_argument("--bundle", required=True)
+    parser.add_argument("--device")
+    parser.add_argument("--bundle")
     parser.add_argument("--nap", default="nap")
     parser.add_argument("--report", type=Path)
+    nap_junit.options(parser)
     args = parser.parse_args()
+    if args.skip and not args.junit:
+        parser.error("--skip requires --junit")
+    if not args.skip and not (args.device and args.bundle):
+        parser.error("--device and --bundle are required to run")
+    if args.junit and args.report and (args.junit == args.report or args.report.exists()):
+        parser.error("Choose different, new report paths")
     try:
         steps = load_steps(args.spec)
-        if not 1 <= args.rounds <= 100 or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", args.bundle):
+        if not 1 <= args.rounds <= 100 or (args.bundle and not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", args.bundle)):
             raise ValueError
     except (ValueError, TypeError, RecursionError, OSError):
         parser.error("Invalid audit configuration")
+    plan = (("check", r, s) for r in range(1, args.rounds + 1) for s in range(1, len(steps) + 1))
+    results = nap_junit.Results("audit", plan)
     try:
-        with tempfile.TemporaryDirectory(dir="/tmp") as home:
-            env = {**os.environ, "NAP_HOME": home}
-            output = open(args.report, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) if args.report else None
-            try:
-                host = sp.Popen([args.nap, "host"], env=env, stderr=sp.DEVNULL)
+        with nap_junit.private_output(args.junit) as xml, nap_junit.private_output(args.report) as output:
+            if args.skip:
+                report = {"passed": False, "skipped": True, "checks": []}
+            else:
                 try:
-                    for _ in range(100):
-                        if Path(home, "host.sock").exists():
-                            break
-                        time.sleep(.05)
-                    else:
-                        raise OSError
-                    report = run(args, steps, env)
-                finally:
-                    stop(host)
-                if output:
-                    print(json.dumps(report), file=output)
-                print(json.dumps(report))
-                return int(not report["passed"])
-            finally:
-                if output:
-                    output.close()
+                    report = execute(args, steps)
+                except (OSError, sp.SubprocessError):
+                    if not args.junit:
+                        parser.error("Cannot start host")
+                    report = {"passed": False, "checks": [{"round": 1, "step": 1, "error": "hostUnavailable"}]}
+                for check in report["checks"]:
+                    status = "pass"
+                    if "error" in check:
+                        status = "failure" if check["error"] in ("stateMismatch", "notStable") else "error"
+                    elapsed = check.get("elapsedMs")
+                    results.record(status, elapsed / 1000 if elapsed is not None else None)
+            code = results.finish(xml, args.skip)
+            if output:
+                print(json.dumps(report), file=output)
+            print(json.dumps(report))
+            # Preserve the original JSON-only status for existing CI callers.
+            return code if args.junit else int(not report["passed"])
     except OSError:
-        parser.error("Cannot start host or create a new report")
+        parser.error("Cannot create a new report")
 
 
 if __name__ == "__main__":

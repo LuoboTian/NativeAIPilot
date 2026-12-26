@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B10600000000000000000004 /* IndexMetrics.m in Sources */ = {isa = PBXBuildFile; fileRef = A10600000000000000000004 /* IndexMetrics.m */; };
+		B10600000000000000000003 /* SearchMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10600000000000000000003 /* SearchMetrics.swift */; };
+		B10600000000000000000002 /* OCBenchmark.m in Sources */ = {isa = PBXBuildFile; fileRef = A10600000000000000000002 /* OCBenchmark.m */; };
+		B10600000000000000000001 /* Benchmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10600000000000000000001 /* Benchmark.swift */; };
 		B10500000000000000000002 /* OCPanel.m in Sources */ = {isa = PBXBuildFile; fileRef = A10500000000000000000002 /* OCPanel.m */; };
 		B10500000000000000000001 /* ModuleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10500000000000000000001 /* ModuleScreen.swift */; };
 		96346F5E4717B9BB1B48DC0A /* Adapters.m in Sources */ = {isa = PBXBuildFile; fileRef = 96346F5E4717B9BB1B48DC0B /* Adapters.m */; };
@@ -17,6 +21,11 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A10600000000000000000005 /* IndexMetrics.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ../SDKAuthor/IndexMetrics.h; sourceTree = "<group>"; };
+		A10600000000000000000004 /* IndexMetrics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../SDKAuthor/IndexMetrics.m; sourceTree = "<group>"; };
+		A10600000000000000000003 /* SearchMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../SDKAuthor/SearchMetrics.swift; sourceTree = "<group>"; };
+		A10600000000000000000002 /* OCBenchmark.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OCBenchmark.m; sourceTree = "<group>"; };
+		A10600000000000000000001 /* Benchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Benchmark.swift; sourceTree = "<group>"; };
 		A10500000000000000000003 /* OCPanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OCPanel.h; sourceTree = "<group>"; };
 		A10500000000000000000002 /* OCPanel.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OCPanel.m; sourceTree = "<group>"; };
 		A10500000000000000000001 /* ModuleScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleScreen.swift; sourceTree = "<group>"; };
@@ -47,6 +56,11 @@
 				54AD17031328E2D445AAABEB /* Products */,
 				6CD69D20BEE677A0083FFAE9 /* Frameworks */,
 				030F13336BDBBF59E7C5F652 /* ModuleDemo.swift */,
+				A10600000000000000000005 /* IndexMetrics.h */,
+				A10600000000000000000004 /* IndexMetrics.m */,
+				A10600000000000000000003 /* SearchMetrics.swift */,
+				A10600000000000000000002 /* OCBenchmark.m */,
+				A10600000000000000000001 /* Benchmark.swift */,
 				A10500000000000000000003 /* OCPanel.h */,
 				A10500000000000000000002 /* OCPanel.m */,
 				A10500000000000000000001 /* ModuleScreen.swift */,
@@ -152,6 +166,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				A266191FAA852B0C1FDF64AE /* ModuleDemo.swift in Sources */,
+				B10600000000000000000004 /* IndexMetrics.m in Sources */,
+				B10600000000000000000003 /* SearchMetrics.swift in Sources */,
+				B10600000000000000000002 /* OCBenchmark.m in Sources */,
+				B10600000000000000000001 /* Benchmark.swift in Sources */,
 				B10500000000000000000002 /* OCPanel.m in Sources */,
 				B10500000000000000000001 /* ModuleScreen.swift in Sources */,
 				96346F5E4717B9BB1B48DC0A /* Adapters.m in Sources */,

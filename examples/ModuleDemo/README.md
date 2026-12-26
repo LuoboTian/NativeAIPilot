@@ -38,6 +38,12 @@ flowchart LR
   F --> P[PlayerSDK]
 ```
 
+## 扩展测试
+
+- [JUnit 报告](../../docs/junit.md) 用 `NAP_JUNIT=.build/new-report.xml` 为下方真机命令指定尚不存在的输出文件。
+- [SDK 作者模板](../SDKAuthor/README.md) 用 Swift 和 OC 两个独立组件验证声明与实际字段并对照版本基线。
+- [同机规模测试和物理拔线](../../docs/benchmark.md) 比较 10、50、100 个合成模块。此操作会替换样例，请和日常回归串行运行。
+
 ## 一条命令跑真机
 
 仅开发分支提供。使用同一次 checkout 的主机与 SDK。要求 Mac、Xcode、Rust、Python 3.9+ 和 `websockets>=15,<16`。iPhone 已完成配对、开启开发者模式、USB 连接、解锁，保持前台。使用有权限的开发团队和可用的开发描述文件。下列命令会安装并重复启动独立的 `org.nativeaipilot.ModuleDemo`，不会操作其他应用。

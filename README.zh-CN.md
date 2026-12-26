@@ -18,6 +18,12 @@
 | 系统快捷操作 | 将已有服务暴露给快捷指令，系统入口由 Swift App Intents 适配 | [原生服务与适配器](examples/ios) |
 | SDK 开发工具 | 用声明生成注册代码和 AI 工具描述，减少多团队重复接入 | [Swift 插件](examples/QuickStart/Plugin) · [OC 构建阶段](examples/PodDemo) |
 
+### 开发分支的接入与验收工具
+
+- [JUnit XML](docs/junit.md) 可区分用例失败、设备异常和跳过。报告不写入观察到的字段值。
+- [SDK 作者自检](examples/SDKAuthor/README.md) 提供 Swift 和 OC 模板。Mac 上可离线校验声明、依赖、版本及公开字段变更。
+- [真机规模测试](docs/benchmark.md) 对照 10、50 和 100 个模拟模块，包含 [USB 拔线重连记录](docs/memory/NAP-106.md)。
+
 ## 先试一次故障复现
 
 **develop 预览，尚未发版。** [微光短片](examples/ModuleDemo/README.md) 包含五个独立的模拟 SDK。点「模拟缓存故障」，账号和网络切到第 2 代，缓存、推荐和播放器仍停在第 1 代。点「刷新修复」，检查五个代次重新一致且请求只增加一次。普通运行不需要后端、模型或密钥。

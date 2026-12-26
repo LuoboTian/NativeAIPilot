@@ -24,7 +24,7 @@ common=(-quiet -project examples/ModuleDemo/ModuleDemo.xcodeproj -scheme ModuleD
 check_isolation() {
   local app="$build/Build/Products/$1-iphoneos/ModuleDemo.app"
   test -x "$app/ModuleDemo"
-  if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAP_MODULE_MODE|NAPPilotModule|NAPPilotDebugSession|PilotDebugSession|modules\.list|runtime\.inspect|state\.snapshot|NAPDebugProperty|nap-port-' "$app"; then
+  if LC_ALL=C grep -aERq 'NAP_DEVICE_SESSION|NAP_MODULE_MODE|NAP_BENCH_MODE|NAPReadBenchmarkMemory|NAPIndexMetrics|NAPPilotModule|NAPPilotDebugSession|PilotDebugSession|modules\.list|runtime\.inspect|state\.snapshot|NAPDebugProperty|nap-port-' "$app"; then
     echo "Unexpected QA code in $1" >&2
     exit 1
   else
@@ -51,5 +51,9 @@ xcodebuild "${common[@]}" -configuration Debug "${sign[@]}" \
     'GCC_PREPROCESSOR_DEFINITIONS=$(inherited) DEBUG=1 NAP_DEVICE_QA=1' build
 if $device; then
     xcrun devicectl device install app --device "$NAP_DEVICE" "$build/Build/Products/Debug-iphoneos/ModuleDemo.app"
-    python3 -u tests/module_device.py --device "$NAP_DEVICE" --rounds "${NAP_ROUNDS:-1}"
+    set -- --device "$NAP_DEVICE" --rounds "${NAP_ROUNDS:-1}"
+    if [[ -n "${NAP_JUNIT:-}" ]]; then
+        set -- "$@" --junit "$NAP_JUNIT"
+    fi
+    python3 -u tests/module_device.py "$@"
 fi
