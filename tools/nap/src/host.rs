@@ -8,7 +8,7 @@ use std::{
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream, UnixListener},
-    sync::{mpsc, oneshot},
+    sync::{mpsc, oneshot, watch},
     time::timeout,
 };
 use tokio_tungstenite::{
@@ -19,7 +19,8 @@ use tokio_tungstenite::{
 
 type Socket = WebSocketStream<TcpStream>;
 type Job = (Value, oneshot::Sender<Value>);
-struct Peer {
+pub(crate) struct Peer {
+    events: watch::Receiver<(bool, u64)>,
     info: Value,
     jobs: mpsc::Sender<Job>,
     revoke: Mutex<Option<oneshot::Sender<()>>>,
@@ -74,17 +75,34 @@ async fn handshake(stream: TcpStream, host: &Host) -> Option<(Socket, Value)> {
     Some((ws, info))
 }
 
+fn event(frame: &Value, sid: &str, events: &watch::Sender<(bool, u64)>) -> bool {
+    if frame["sessionId"] != sid || frame["version"] != 1 || frame["event"] != "ui.changed" {
+        return false;
+    }
+    let Some(seq) = frame["sequence"].as_u64() else {
+        return false;
+    };
+    let (active, last) = *events.borrow();
+    if !active || seq <= last {
+        return false;
+    }
+    events.send_replace((true, seq));
+    true
+}
+
 async fn serve(stream: TcpStream, host: Host) {
     let Ok(Some((mut ws, info))) = timeout(Duration::from_secs(5), handshake(stream, &host)).await
     else {
         return;
     };
     let sid = info["sessionId"].as_str().unwrap().to_owned();
+    let (events, changes) = watch::channel((false, 0));
     let (jobs, mut rx) = mpsc::channel::<Job>(8);
     let (revoke, mut cancelled) = oneshot::channel();
     host.lock().unwrap().peers.insert(
         sid.clone(),
         Arc::new(Peer {
+            events: changes,
             info,
             jobs,
             revoke: Mutex::new(Some(revoke)),
@@ -94,20 +112,26 @@ async fn serve(stream: TcpStream, host: Host) {
     let worker = async {
         loop {
             tokio::select! {
-                msg = ws.next() => match msg {
-                    Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
-                    _ => break,
+                msg = read(&mut ws) => {
+                    if !msg.is_some_and(|v| event(&v, &sid, &events)) { break; }
                 },
                 job = rx.recv() => {
                     let Some((command, result)) = job else { break };
                     if result.is_closed() { continue }
                     let exchange = async {
                         ws.send(Message::text(command.to_string())).await.ok()?;
-                        read(&mut ws).await
+                        loop {
+                            let reply = read(&mut ws).await?;
+                            if reply.get("event").is_none() { break Some(reply) }
+                            if !event(&reply,&sid,&events) { break None }
+                        }
                     };
                     let Ok(Some(reply)) = timeout(Duration::from_secs(3),exchange).await else { break };
                     if reply["version"] != 1 || reply["sessionId"] != sid ||
                         reply["requestId"] != command["requestId"] { break }
+                    if command["method"] == "ui.watch" {
+                        events.send_replace((reply["watching"] == true,reply["sequence"].as_u64().unwrap_or(0)));
+                    }
                     let _ = result.send(reply);
                 }
             }
@@ -172,13 +196,50 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         let Some(peer) = matches.first() else {
             return error("offline");
         };
-        if method == "ui.click" && peer.info["sessionId"] != target {
+        if matches!(
+            method,
+            "ui.click"
+                | "ui.watch"
+                | "ui.next"
+                | "ui.delta"
+                | "agent.run"
+                | "ui.batch"
+                | "ui.back"
+                | "ui.input"
+                | "ui.scroll"
+                | "ui.screenshot"
+                | "state.snapshot"
+                | "state.diff"
+                | "runtime.inspect"
+                | "runtime.read"
+        ) && peer.info["sessionId"] != target
+        {
             return error("sessionRequired");
         }
         Arc::clone(peer)
     };
-    let sid = &peer.info["sessionId"];
-    let write = method == "ui.click";
+    if method == "ui.next" {
+        let mut rx = peer.events.clone();
+        let after = args["after"].as_u64().unwrap();
+        let ms = args["timeoutMs"].as_u64().unwrap_or(1500);
+        return timeout(Duration::from_millis(ms), async {
+            loop {
+                let (active, seq) = *rx.borrow_and_update();
+                if !active {
+                    return error("notWatching");
+                }
+                if seq > after {
+                    return json!({"event":"ui.changed","sequence":seq,"sessionId":target});
+                }
+                if rx.changed().await.is_err() {
+                    return error("offline");
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|_| error("notObserved"));
+    }
+    let write = is_write(method);
     let _guard = if write {
         let Ok(lock) = peer.writer.try_lock() else {
             return error("busy");
@@ -187,6 +248,17 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
     } else {
         None
     };
+    if matches!(method, "ui.batch" | "agent.run") {
+        return timeout(Duration::from_secs(9), plan::run(&peer, method, args))
+            .await
+            .unwrap_or_else(|_| error("outcomeUnknown"));
+    }
+    dispatch(&peer, method, args).await
+}
+
+pub(crate) async fn dispatch(peer: &Peer, method: &str, args: &Value) -> Value {
+    let sid = &peer.info["sessionId"];
+    let write = is_write(method);
     let wait = method == "ui.wait";
     let deadline = Instant::now()
         + Duration::from_millis(if wait {
@@ -196,9 +268,13 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         });
     loop {
         let mut cmd = json!({"method":method,"sessionId":sid,"version":1,"requestId":id()});
-        if write {
-            cmd["snapshotId"] = args["snapshotId"].clone();
-            cmd["nodeId"] = args["nodeId"].clone();
+        // Wait selectors are evaluated here. Only forward validated method arguments.
+        if !wait {
+            for (key, value) in args.as_object().unwrap() {
+                if key != "target" {
+                    cmd[key] = value.clone();
+                }
+            }
         }
         let (tx, rx) = oneshot::channel();
         match peer.jobs.try_send((cmd.clone(), tx)) {
@@ -209,6 +285,7 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         let Ok(Ok(mut reply)) =
             timeout(deadline.saturating_duration_since(Instant::now()), rx).await
         else {
+            cmd.as_object_mut().unwrap().remove("text");
             cmd["error"] = json!(if write {
                 "outcomeUnknown"
             } else if wait {
@@ -256,7 +333,7 @@ pub async fn run(path: std::path::PathBuf) -> std::io::Result<()> {
                 let host=host.clone();
                 tokio::spawn(async move {
                     let mut line=String::new();
-                    let mut reader=BufReader::new((&mut stream).take(8192));
+                    let mut reader=BufReader::new((&mut stream).take(32768));
                     if let Ok(Ok(_))=timeout(Duration::from_secs(3),reader.read_line(&mut line)).await {
                         let value=match serde_json::from_str(&line) {
                             Ok(q)=>route(host,port,q).await,
@@ -332,5 +409,62 @@ mod tests {
         );
         assert!(db.lock().unwrap().peers.is_empty());
         server.abort();
+    }
+    #[tokio::test]
+    async fn plan_refreshes_stale_once_and_never_replays_unknown() {
+        for unknown in [false, true] {
+            let (jobs, mut rx) = mpsc::channel::<Job>(1);
+            let peer = Peer {
+                events: watch::channel((false, 0)).1,
+                info: json!({"sessionId":"test"}),
+                jobs,
+                revoke: Mutex::new(None),
+                writer: Default::default(),
+            };
+            let worker = tokio::spawn(async move {
+                let mut clicks = 0;
+                let mut reads = 0;
+                while let Some((cmd, tx)) = rx.recv().await {
+                    let value = match cmd["method"].as_str().unwrap() {
+                        "agent.run" => json!({"allowed": true}),
+                        "ui.tree" => {
+                            reads += 1;
+                            json!({"snapshotId":reads.to_string(),"nodes":[
+                                {"label":"A"},{"nodeId":"x","enabled":true,"action":"ui.click"}
+                            ]})
+                        }
+                        "ui.click" => {
+                            clicks += 1;
+                            assert_eq!(cmd["snapshotId"], reads.to_string());
+                            if unknown {
+                                drop(tx);
+                                continue;
+                            }
+                            if clicks == 1 {
+                                error("staleSnapshot")
+                            } else {
+                                json!({"receipt":"dispatched"})
+                            }
+                        }
+                        "ui.wait" => json!({"nodes":[{"label":"B"}]}),
+                        _ => panic!("Unexpected command"),
+                    };
+                    tx.send(value).unwrap();
+                }
+                (reads, clicks)
+            });
+            let args = json!({"goal":"B","steps":[{"when":"A","expect":"B","action":"ui.click","nodeId":"x"}]});
+            let result = plan::run(&peer, "agent.run", &args).await;
+            drop(peer);
+            let calls = worker.await.unwrap();
+            if unknown {
+                assert_eq!(result["error"], "outcomeUnknown");
+                assert_eq!(calls, (1, 1));
+            } else {
+                assert_eq!(result["refreshed"], true);
+                assert_eq!(result["verified"], true);
+                assert_eq!(calls, (2, 2));
+            }
+        }
     }
 }

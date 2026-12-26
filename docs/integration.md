@@ -299,7 +299,7 @@ For a Swift package target, use this dependency and target configuration.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/LuoboTian/NativeAIPilot.git", exact: "0.1.0-alpha.3")
+.package(url: "https://github.com/LuoboTian/NativeAIPilot.git", exact: "0.1.0-alpha.4")
 
 // Target
 .executableTarget(

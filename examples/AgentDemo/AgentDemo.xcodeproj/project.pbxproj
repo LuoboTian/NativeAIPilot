@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		96346F5E4717B9BB1B48DC0A /* ObjectiveCDemo.m in Sources */ = {isa = PBXBuildFile; fileRef = 96346F5E4717B9BB1B48DC0B /* ObjectiveCDemo.m */; };
 		7C615DED6088568F20D00704 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D287B8F7954CA75E52AFF40E /* Foundation.framework */; };
 		8A0863F7E294100E59DE071E /* NAPCore in Frameworks */ = {isa = PBXBuildFile; productRef = BFA5842ADCAA4FB7228CF2A8 /* NAPCore */; };
 		A266191FAA852B0C1FDF64AE /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 030F13336BDBBF59E7C5F652 /* Demo.swift */; };
@@ -14,6 +15,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		96346F5E4717B9BB1B48DC0B /* ObjectiveCDemo.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ObjectiveCDemo.m; sourceTree = "<group>"; };
+		96346F5E4717B9BB1B48DC0C /* ObjectiveCDemo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ObjectiveCDemo.h; sourceTree = "<group>"; };
 		030F13336BDBBF59E7C5F652 /* Demo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
 		283E0DC72BC073994DBB8AD9 /* AgentDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgentDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D287B8F7954CA75E52AFF40E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -39,6 +42,8 @@
 				54AD17031328E2D445AAABEB /* Products */,
 				6CD69D20BEE677A0083FFAE9 /* Frameworks */,
 				030F13336BDBBF59E7C5F652 /* Demo.swift */,
+				96346F5E4717B9BB1B48DC0B /* ObjectiveCDemo.m */,
+				96346F5E4717B9BB1B48DC0C /* ObjectiveCDemo.h */,
 			);
 			sourceTree = "<group>";
 		};
@@ -138,6 +143,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A266191FAA852B0C1FDF64AE /* Demo.swift in Sources */,
+				96346F5E4717B9BB1B48DC0A /* ObjectiveCDemo.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +162,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = org.nativeaipilot.AgentDemo;
+				SWIFT_OBJC_BRIDGING_HEADER = ObjectiveCDemo.h;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;

@@ -42,10 +42,12 @@ def wait_for(predicate):
     raise TimeoutError(cli("target.list"))
 
 
-def launch(device, native=False):
+def launch(device, native=False, edge=False, observe=False):
     before = cli("target.list")["targets"]
     pair = cli("pair", alias="demo")
     sim("launch", "--terminate-running-process", device, BUNDLE,
+        SIMCTL_CHILD_NAP_OBSERVE=str(int(observe)),
+        SIMCTL_CHILD_NAP_EDGE_STATE=str(int(edge)),
         SIMCTL_CHILD_NAP_UIKIT=str(int(native)),
         SIMCTL_CHILD_NAP_TICKET=pair["ticket"], SIMCTL_CHILD_NAP_PORT=str(pair["port"]))
     target = wait_for(lambda: next((t for t in cli("target.list")["targets"] if t not in before), None))
@@ -69,10 +71,82 @@ def click(sid, node, via=cli):
     return receipt
 
 
+OBSERVATIONS = {"runtime.inspect", "runtime.read", "state.snapshot", "state.diff"}
+
+
+def compare(sid, before, after, via=cli):
+    return via("state.diff", target=sid, beforeId=before["snapshotId"], afterId=after["snapshotId"])
+
+
+def verify_observations(a, b):
+    assert OBSERVATIONS <= set(tool("capabilities.list", target=a)["methods"])
+    expected = {"rowCount": "number", "currentName": "string", "pendingNote": "string", "broken": "string"}
+    inspected = tool("runtime.inspect", target=a)
+    objects = inspected["objects"]
+    assert objects["counters"] == expected and "expired" not in objects, inspected
+    assert objects["limitedCart"] == {"items.0.quantity": "number"}, objects
+    assert objects["summary"] == {"added": "boolean"}, objects
+    assert set(objects["cart"]) == {
+        "items.0.quantity", "phase", "note", "receipt.count", "receipt.hasItems",
+        "flags.local", "source"
+    }, inspected
+    assert "limited" not in inspected
+    def field(path, root="cart", via=tool):
+        return via("runtime.read", target=a, objectId=root, property=path)
+    assert field("flags.local")["value"] is True
+    assert field("source")["value"] == "fixture"
+    assert field("phase")["value"] == "empty"
+    assert field("note")["value"] is None
+    assert field("added", "summary")["value"] is False
+    assert field("items.0.quantity", "limitedCart")["value"] == 0
+    assert field("source", "limitedCart")["error"] == "unavailableProperty"
+    for key in ("flags.access_token", "credentials.name", "parent.source", "computed",
+                "items.1.quantity", "items..0.quantity", "receipt.description", "phase.value"):
+        assert field(key)["error"] == "unavailableProperty", key
+    args = dict(target=a, objectId="counters")
+    assert cli("runtime.read", **args, property="currentName")["value"] == "A"
+    assert cli("runtime.read", **args, property="pendingNote")["value"] is None
+    for key in ("privateNote", "accessToken", "missing", "currentName.length", "description"):
+        assert tool("runtime.read", **args, property=key)["error"] == "unavailableProperty"
+    assert cli("runtime.read", **args, property="broken")["error"] == "invalidValue"
+    for root in ("other", "expired"):
+        assert cli("runtime.read", target=a, objectId=root, property="rowCount")["error"] == "unavailableProperty"
+    assert cli("runtime.read", target=a, objectId="counters")["error"] == "invalidArguments"
+    assert "error" in rpc("tools/call", name="state.diff", arguments=dict(target=a, beforeId="x"))
+    first = cli("state.snapshot", target=a)
+    foreign = cli("state.snapshot", target=b)
+    assert compare(b, first, foreign)["error"] == "staleSnapshot"
+    for _ in range(10):
+        before = tool("state.snapshot", target=a)
+        assert before["state"] == first["state"]
+        click(a, "edit", tool)
+        assert tool("runtime.read", **args, property="rowCount")["value"] == 901
+        assert field("items.0.quantity", via=cli)["value"] == 1
+        assert field("phase")["value"] == "ready" and field("phase.value")["value"] == 1
+        assert field("receipt.hasItems")["value"] == True
+        assert field("added", "summary")["value"] is True
+        assert field("note")["value"] == "Added"
+        after = cli("state.snapshot", target=a)
+        diff = compare(a, before, after, tool)
+        assert diff["changed"] == ["counts", "rows", "unique"] and not diff["added"] and not diff["removed"], diff
+        click(a, "edit")
+        assert field("items.0.quantity")["value"] == 0
+        assert field("phase.value")["error"] == "unavailableProperty"
+        restored = cli("state.snapshot", target=a)
+        assert compare(a, before, restored)["changed"] == []
+        assert restored["state"] == first["state"]
+    assert compare(a, first, restored)["error"] == "staleSnapshot"
+    assert compare(b, foreign, tool("state.snapshot", target=b))["changed"] == []
+    print("PASS runtime allowlist, 10 edit/undo cycles, eviction and session isolation", flush=True)
+    return restored
+
+
 def verify(a, b):
     assert rpc("initialize", protocolVersion="2025-06-18")["result"]["protocolVersion"] == "2025-06-18"
     print('{"jsonrpc":"2.0","method":"notifications/initialized"}', file=mcp.stdin, flush=True)
-    assert len(rpc("tools/list")["result"]["tools"]) == 6
+    assert {t["name"] for t in rpc("tools/list")["result"]["tools"]} == OBSERVATIONS | {
+        "target.list", "capabilities.list", "ui.tree", "ui.click", "ui.wait", "ui.input", "ui.back", "ui.scroll", "ui.screenshot", "state.read"}
+    last_state = verify_observations(a, b)
     assert "error" in rpc("tools/call", name="pair", arguments={"alias": "x"})
     assert cli("target.list") == tool("target.list")
     assert tool("ui.tree", target=a)["nodes"] == cli("ui.tree", target=a)["nodes"]
@@ -105,47 +179,87 @@ def verify(a, b):
     print("states", json.dumps(history), flush=True)
     old = cli("ui.tree", target=a)["snapshotId"]
     assert cli("revoke", target=a)["revoked"] == a
-    new = launch(devices[0])
+    assert cli("runtime.inspect", target="demo")["error"] == "sessionRequired"
+    new = launch(devices[0], edge=True)
+    inventory = tool("runtime.inspect", target=new)
+    assert inventory.get("limited") == ["deep", "large"], inventory
+    assert len(inventory["objects"]["large"]) == 32 and not inventory["objects"]["deep"]
+    assert cli("runtime.read", target=new, objectId="bad", property="number")["error"] == "invalidValue"
+    edge = cli("state.snapshot", target=new)
+    assert compare(new, last_state, edge)["error"] == "staleSnapshot"
+    click(new, "edit")
+    delta = compare(new, edge, tool("state.snapshot", target=new))
+    assert delta["added"] == ["new"] and delta["removed"] == ["old"], delta
+    assert delta["changed"] == ["flag", "nested", "value"], delta
     assert new != a
     assert tool("state.read", target=a)["error"] == "offline"
     assert cli("ui.click", target=a, nodeId="edit", snapshotId=old)["error"] == "offline"
     assert cli("ui.click", target=new, nodeId="edit", snapshotId=old)["error"] == "staleSnapshot"
     assert cli("revoke", target=new)["revoked"] == new
     native = launch(devices[0], native=True)
+    assert not OBSERVATIONS.intersection(cli("capabilities.list", target=native)["methods"])
+    assert cli("runtime.inspect", target=native)["error"] == "denied"
+    assert tool("runtime.read", target=native, objectId="counters", property="rowCount")["error"] == "denied"
+    assert tool("state.snapshot", target=native)["error"] == "denied"
+    assert compare(native, edge, last_state)["error"] == "denied"
     wait_for(lambda: cli("ui.tree", target=native).get("nodes"))
     assert [node["nodeId"] for node in cli("ui.tree", target=native)["nodes"]] == ["native.edit"]
     click(native, "native.edit")
     assert tool("state.read", target=native)["state"] == history[1]
     assert read(b) == before[1]
+    assert cli("revoke", target=native)["revoked"] == native
+    observer = launch(devices[0], observe=True)
+    methods = set(cli("capabilities.list", target=observer)["methods"])
+    assert methods == OBSERVATIONS | {"state.read"}, methods
+    assert tool("ui.tree", target=observer)["error"] == "denied"
+    assert cli("ui.click", target=observer, snapshotId=old, nodeId="edit")["error"] == "denied"
+    snapshot = tool("state.snapshot", target=observer)
+    auto = snapshot["state"]
+    assert auto == {"cart.flags.local": True, "cart.items.0.quantity": 0,
+                    "cart.note": None, "cart.phase": "empty", "cart.receipt.count": 0,
+                    "cart.receipt.hasItems": False, "cart.source": "fixture"}, auto
+    assert cli("state.read", target=observer)["state"] == auto
+    assert compare(observer, snapshot, cli("state.snapshot", target=observer))["changed"] == []
+    assert compare(observer, snapshot, last_state)["error"] == "staleSnapshot"
+    print("PASS Swift + Objective-C paths, live projection, read-only snapshots and original DTO", flush=True)
     print("PASS isolation, assertion failure, counters, revocation, restart and UIKit")
 
 
-with tempfile.TemporaryDirectory(dir="/tmp") as home:
-    os.environ["NAP_HOME"] = home
-    host = sp.Popen([NAP, "host"])
-    mcp = sp.Popen([NAP, "mcp"], stdin=sp.PIPE, stdout=sp.PIPE, text=True)
-    devices = []
-    try:
-        wait_for(lambda: Path(home, "host.sock").exists())
-        runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
-        runtime, kind = next((r["identifier"], d["identifier"]) for r in runtimes
-                       if r["isAvailable"] and r["name"].startswith("iOS ") for d in r["supportedDeviceTypes"] if d["name"].startswith("iPhone"))
-        for name in ("A", "B"):
-            device = sim("create", f"NAP-{name}", kind, runtime)
-            devices.append(device)
-            sim("boot", device)
-        for device in devices:
-            sim("bootstatus", device, "-b")
-            sim("install", device, APP)
-        targets = [launch(d) for d in devices]
-        if os.getenv("NAP_INTERACTIVE") == "1":
-            print("NAP_HOME=" + home, "sessions", *targets, flush=True)
-            input("Press Return to end both sessions and remove the demo devices. ")
-        else:
-            verify(*targets)
-    finally:
-        for proc in (mcp, host):
-            proc.terminate()
-            proc.wait()
-        for device in devices:
-            sp.run(["xcrun", "simctl", "delete", device], check=False)
+def run_simulators():
+    global mcp, devices
+    with tempfile.TemporaryDirectory(dir="/tmp") as home:
+        os.environ["NAP_HOME"] = home
+        host = sp.Popen([NAP, "host"])
+        mcp = sp.Popen([NAP, "mcp"], stdin=sp.PIPE, stdout=sp.PIPE, text=True)
+        devices = []
+        try:
+            wait_for(lambda: Path(home, "host.sock").exists())
+            runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
+            runtime, kind = next((r["identifier"], d["identifier"]) for r in runtimes
+                           if r["isAvailable"] and r["name"].startswith("iOS ") for d in r["supportedDeviceTypes"] if d["name"].startswith("iPhone"))
+            print("Starting two temporary simulators", runtime, flush=True)
+            for name in ("A", "B"):
+                device = sim("create", f"NAP-{name}", kind, runtime)
+                devices.append(device)
+                sim("boot", device)
+            for device in devices:
+                sim("bootstatus", device, "-b")
+                sim("install", device, APP)
+            print("Launching both demo sessions", flush=True)
+            targets = [launch(d) for d in devices]
+            if os.getenv("NAP_INTERACTIVE") == "1":
+                print("NAP_HOME=" + home, "sessions", *targets, flush=True)
+                input("Press Return to end both sessions and remove the demo devices. ")
+            else:
+                verify(*targets)
+        finally:
+            for proc in (mcp, host):
+                proc.terminate()
+                proc.wait()
+            for device in devices:
+                sp.run(["xcrun", "simctl", "delete", device], check=False)
+
+
+
+if __name__ == "__main__":
+    run_simulators()

@@ -15,7 +15,8 @@ let package = Package(
     ],
     targets: [
         .plugin(name: "NAPPlugin", capability: .buildTool()),
-        .target(name: "PilotDebug", path: "sdk/ios/PilotDebug"),
+        .target(name: "PilotDebugRuntime", path: "sdk/ios/PilotDebugRuntime"),
+        .target(name: "PilotDebug", dependencies: ["PilotDebugRuntime"], path: "sdk/ios/PilotDebug"),
         .target(name: "NAPCore", path: "sdk/ios/NAPCore"),
         .target(name: "PilotAI", dependencies: ["NAPCore"], path: "sdk/ios/PilotAI"),
         .target(name: "PilotChat", dependencies: ["PilotAI"], path: "sdk/ios/PilotChat"),

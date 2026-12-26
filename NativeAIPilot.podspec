@@ -1,5 +1,5 @@
 Pod::Spec.new do |s|
-  release = '0.1.0-alpha.3'
+  release = '0.1.0-alpha.4'
   s.name = 'NativeAIPilot'
   s.version = release
   s.summary = 'Register native app actions and review model proposals on iOS.'
