@@ -54,6 +54,22 @@ def revoke(sid):
     assert qa.cli("state.read", target=sid)["error"] == "offline"
 
 
+def verify_readonly(sid, expected):
+    args = dict(target=sid, expect=expected, stableMs=90, timeoutMs=1000)
+    for via in (qa.cli, qa.tool):
+        reply = via("state.verify", **args)
+        assert set(reply) == {"verified", "elapsedMs", "samples"} and reply["verified"], reply
+        assert reply["elapsedMs"] >= 90 and reply["samples"] >= 2
+    assert qa.cli("state.verify", target="device", expect=expected)["error"] == "sessionRequired"
+    bad = qa.tool("state.verify", target=sid, timeoutMs=35,
+                  expect={"cart.note": False, "cart.source": "unknown", "missing": None})
+    assert bad.get("error") == "stateMismatch" and bad.get("failed") == [
+        {"field": "cart.note", "reason": "wrongType"}, {"field": "cart.source", "reason": "mismatch"},
+        {"field": "missing", "reason": "missing"}], bad
+    assert all(v not in json.dumps(bad) for v in ("unknown", "objective-c", "fixture", sid))
+    print("PASS read-only CLI/MCP stable verification, mismatch redaction and exact target", flush=True)
+
+
 def verify(device):
     sid = launch(device)
     swiftui = qa.cli("ui.tree", target=sid)
@@ -135,7 +151,7 @@ def verify(device):
     assert qa.tool("ui.tree", target=observer)["error"] == "denied"
     assert qa.cli("ui.click", target=observer, snapshotId="x", nodeId="edit")["error"] == "denied"
     auto = qa.cli("state.snapshot", target=observer)
-    print("Auto state", auto.get("state"), flush=True)
+    verify_readonly(observer, auto["state"])
     assert auto["state"] == {"cart.flags.local": True, "cart.items.0.quantity": 0, "cart.note": None,
                              "cart.phase": "empty", "cart.receipt.count": 0,
                              "cart.receipt.hasItems": False, "cart.source": "fixture"}
@@ -143,6 +159,7 @@ def verify(device):
     assert qa.compare(observer, before, auto)["error"] == "staleSnapshot"
     assert qa.cli("state.read", target=sid)["error"] == "offline"
     revoke(observer)
+    assert qa.cli("state.verify", target=observer, expect={"a": True})["error"] == "offline"
     print("PASS physical device CLI and MCP, read-only snapshots, restart and revocation", flush=True)
 
 
@@ -159,6 +176,7 @@ def verify_objc(device):
     before = qa.tool("state.snapshot", target=sid)
     assert before.get("state") == {"cart.quantity": 0, "cart.added": False, "cart.total": 0,
                                    "cart.note": None, "cart.source": "objective-c"}, before
+    verify_readonly(sid, before["state"])
     revoke(sid)
     edge = launch(device, objc="edge")
     assert qa.cli("runtime.inspect", target=edge)["objects"] == {"fault": {"broken": "string"}}

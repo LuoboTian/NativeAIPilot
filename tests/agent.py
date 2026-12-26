@@ -6,7 +6,7 @@ import subprocess as sp
 import tempfile
 import time
 
-NAP = "tools/nap/target/debug/nap"
+NAP = os.environ.get("NAP_TEST_BINARY", "tools/nap/target/debug/nap")
 APP = ".build/agent/Build/Products/Debug-iphonesimulator/AgentDemo.app"
 BUNDLE = "org.nativeaipilot.AgentDemo"
 
@@ -145,7 +145,8 @@ def verify(a, b):
     assert rpc("initialize", protocolVersion="2025-06-18")["result"]["protocolVersion"] == "2025-06-18"
     print('{"jsonrpc":"2.0","method":"notifications/initialized"}', file=mcp.stdin, flush=True)
     assert {t["name"] for t in rpc("tools/list")["result"]["tools"]} == OBSERVATIONS | {
-        "target.list", "capabilities.list", "ui.tree", "ui.click", "ui.wait", "ui.input", "ui.back", "ui.scroll", "ui.screenshot", "state.read"}
+        "target.list", "capabilities.list", "ui.tree", "ui.click", "ui.wait", "ui.input", "ui.back", "ui.scroll", "ui.screenshot", "state.read", "state.verify",
+        "ui.watch", "ui.next", "ui.delta", "ui.batch", "agent.run"}
     last_state = verify_observations(a, b)
     assert "error" in rpc("tools/call", name="pair", arguments={"alias": "x"})
     assert cli("target.list") == tool("target.list")

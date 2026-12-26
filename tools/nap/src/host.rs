@@ -1,7 +1,7 @@
 use super::*;
 use futures_util::{SinkExt, StreamExt};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -18,11 +18,64 @@ use tokio_tungstenite::{
 };
 
 type Socket = WebSocketStream<TcpStream>;
-type Job = (Value, oneshot::Sender<Value>);
+// An execution keeps the same generation even across a quick pause + resume.
+type Job = (Value, oneshot::Sender<Value>, u64);
+
+#[derive(Default)]
+struct Gate {
+    paused: bool,
+    generation: u64,
+    fresh: VecDeque<String>,
+}
+impl Gate {
+    fn set_paused(&mut self, paused: bool) {
+        if paused != self.paused {
+            self.paused = paused;
+            self.generation += 1;
+            self.fresh.clear();
+        }
+    }
+
+    fn check(&self, generation: u64, method: &str, args: &Value) -> Result<(), &'static str> {
+        if self.paused {
+            return Err("paused");
+        }
+        if generation != self.generation {
+            return Err("interrupted");
+        }
+        if self.generation != 0
+            && is_write(method)
+            && !matches!(method, "agent.run" | "ui.batch")
+            && !self.fresh.iter().any(|id| args["snapshotId"] == *id)
+        {
+            return Err("refreshRequired");
+        }
+        Ok(())
+    }
+
+    fn remember(&mut self, generation: u64, method: &str, reply: &Value) {
+        if self.paused
+            || self.generation == 0
+            || generation != self.generation
+            || !matches!(method, "ui.tree" | "ui.delta" | "ui.wait")
+            || reply.get("error").is_some()
+        {
+            return;
+        }
+        if let Some(id) = reply["snapshotId"].as_str() {
+            if self.fresh.len() == 16 {
+                self.fresh.pop_front();
+            }
+            self.fresh.push_back(id.to_owned());
+        }
+    }
+}
+
 pub(crate) struct Peer {
     events: watch::Receiver<(bool, u64)>,
     info: Value,
     jobs: mpsc::Sender<Job>,
+    gate: Arc<Mutex<Gate>>,
     revoke: Mutex<Option<oneshot::Sender<()>>>,
     writer: tokio::sync::Mutex<()>,
 }
@@ -99,12 +152,14 @@ async fn serve(stream: TcpStream, host: Host) {
     let (events, changes) = watch::channel((false, 0));
     let (jobs, mut rx) = mpsc::channel::<Job>(8);
     let (revoke, mut cancelled) = oneshot::channel();
+    let gate = Arc::new(Mutex::new(Gate::default()));
     host.lock().unwrap().peers.insert(
         sid.clone(),
         Arc::new(Peer {
             events: changes,
             info,
             jobs,
+            gate: gate.clone(),
             revoke: Mutex::new(Some(revoke)),
             writer: Default::default(),
         }),
@@ -116,8 +171,17 @@ async fn serve(stream: TcpStream, host: Host) {
                     if !msg.is_some_and(|v| event(&v, &sid, &events)) { break; }
                 },
                 job = rx.recv() => {
-                    let Some((command, result)) = job else { break };
+                    let Some((command, result, generation)) = job else { break };
                     if result.is_closed() { continue }
+                    // Recheck queued actions at the last dispatch boundary. Already sent
+                    // commands keep their original receipt and are never replayed.
+                    let method=command["method"].as_str().unwrap();
+                    if is_write(method) {
+                        if let Err(code)=gate.lock().unwrap().check(generation,method,&command) {
+                            let _=result.send(error(code));
+                            continue
+                        }
+                    }
                     let exchange = async {
                         ws.send(Message::text(command.to_string())).await.ok()?;
                         loop {
@@ -132,6 +196,7 @@ async fn serve(stream: TcpStream, host: Host) {
                     if command["method"] == "ui.watch" {
                         events.send_replace((reply["watching"] == true,reply["sequence"].as_u64().unwrap_or(0)));
                     }
+                    gate.lock().unwrap().remember(generation,method,&reply);
                     let _ = result.send(reply);
                 }
             }
@@ -151,7 +216,8 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
     let method = query["method"].as_str().unwrap_or("");
     let args = &query["args"];
     let target = args["target"].as_str().unwrap_or("");
-    let peer = {
+    let write = is_write(method);
+    let (peer, generation) = {
         let mut db = host.lock().unwrap();
         match method {
             "pair" => {
@@ -170,6 +236,17 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
             }
             "target.list" => {
                 return json!({"targets":db.peers.values().map(|p| &p.info).collect::<Vec<_>>()})
+            }
+            "pause" | "resume" => {
+                if args.as_object().is_none_or(|a| a.len() != 1) || target.is_empty() {
+                    return error("invalidArguments");
+                }
+                let Some(peer) = db.peers.get(target) else {
+                    return error("offline");
+                };
+                let paused = method == "pause";
+                peer.gate.lock().unwrap().set_paused(paused);
+                return json!({"paused":paused});
             }
             "revoke" => {
                 let Some(peer) = db.peers.remove(target) else {
@@ -208,6 +285,7 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
                 | "ui.input"
                 | "ui.scroll"
                 | "ui.screenshot"
+                | "state.verify"
                 | "state.snapshot"
                 | "state.diff"
                 | "runtime.inspect"
@@ -216,8 +294,13 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         {
             return error("sessionRequired");
         }
-        Arc::clone(peer)
+        // Pair lookup and generation capture are serialized with pause/resume.
+        let generation = write.then(|| peer.gate.lock().unwrap().generation);
+        (Arc::clone(peer), generation)
     };
+    if method == "state.verify" {
+        return verify::run(&peer, args).await;
+    }
     if method == "ui.next" {
         let mut rx = peer.events.clone();
         let after = args["after"].as_u64().unwrap();
@@ -239,7 +322,6 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         .await
         .unwrap_or_else(|_| error("notObserved"));
     }
-    let write = is_write(method);
     let _guard = if write {
         let Ok(lock) = peer.writer.try_lock() else {
             return error("busy");
@@ -249,15 +331,24 @@ async fn route(host: Host, port: u16, query: Value) -> Value {
         None
     };
     if matches!(method, "ui.batch" | "agent.run") {
-        return timeout(Duration::from_secs(9), plan::run(&peer, method, args))
-            .await
-            .unwrap_or_else(|_| error("outcomeUnknown"));
+        return timeout(
+            Duration::from_secs(9),
+            plan::run(&peer, method, args, generation.unwrap()),
+        )
+        .await
+        .unwrap_or_else(|_| error("outcomeUnknown"));
     }
-    dispatch(&peer, method, args).await
+    dispatch(&peer, method, args, generation).await
 }
 
-pub(crate) async fn dispatch(peer: &Peer, method: &str, args: &Value) -> Value {
+pub(crate) async fn dispatch(
+    peer: &Peer,
+    method: &str,
+    args: &Value,
+    execution: Option<u64>,
+) -> Value {
     let sid = &peer.info["sessionId"];
+    let generation = execution.unwrap_or_else(|| peer.gate.lock().unwrap().generation);
     let write = is_write(method);
     let wait = method == "ui.wait";
     let deadline = Instant::now()
@@ -277,7 +368,12 @@ pub(crate) async fn dispatch(peer: &Peer, method: &str, args: &Value) -> Value {
             }
         }
         let (tx, rx) = oneshot::channel();
-        match peer.jobs.try_send((cmd.clone(), tx)) {
+        if execution.is_some() {
+            if let Err(code) = peer.gate.lock().unwrap().check(generation, method, args) {
+                return error(code);
+            }
+        }
+        match peer.jobs.try_send((cmd.clone(), tx, generation)) {
             Ok(()) => (),
             Err(mpsc::error::TrySendError::Closed(_)) => return error("offline"),
             Err(mpsc::error::TrySendError::Full(_)) => return error("busy"),
@@ -410,6 +506,79 @@ mod tests {
         assert!(db.lock().unwrap().peers.is_empty());
         server.abort();
     }
+    #[test]
+    fn pause_invalidates_queued_writes_and_late_snapshots() {
+        let mut gate = Gate::default();
+        let args = json!({"snapshotId":"s"});
+        gate.set_paused(true);
+        assert_eq!(gate.check(0, "ui.click", &args), Err("paused"));
+        gate.set_paused(false);
+        gate.remember(0, "ui.tree", &args);
+        gate.remember(1, "ui.wait", &args);
+        gate.remember(2, "state.snapshot", &args);
+        assert_eq!(gate.check(0, "ui.batch", &args), Err("interrupted"));
+        for method in ["ui.click", "ui.input", "ui.scroll", "ui.back"] {
+            assert_eq!(gate.check(2, method, &args), Err("refreshRequired"));
+        }
+        gate.remember(2, "ui.delta", &args);
+        assert!(gate.check(2, "ui.back", &args).is_ok());
+        assert_eq!(gate.check(0, "ui.back", &args), Err("interrupted"));
+    }
+
+    #[tokio::test]
+    async fn state_verification_resets_and_does_not_forward_inputs_or_details() {
+        let (jobs, mut rx) = mpsc::channel::<Job>(1);
+        let peer = Peer {
+            events: watch::channel((false, 0)).1,
+            info: json!({"sessionId":"test"}),
+            jobs,
+            gate: Default::default(),
+            revoke: Mutex::new(None),
+            writer: Default::default(),
+        };
+        let worker = tokio::spawn(async move {
+            let mut n = 0;
+            while let Some((cmd, tx, _)) = rx.recv().await {
+                assert_eq!(cmd["method"], "state.read");
+                assert_eq!(cmd.as_object().unwrap().len(), 4);
+                n += 1;
+                tx.send(json!({"state":{"ready":n!=2,"raw":"private"}}))
+                    .unwrap();
+            }
+        });
+        let reply = verify::run(&peer, &json!({"expect":{"ready":true},"stableMs":80})).await;
+        assert_eq!(reply["verified"], true);
+        assert!(reply["samples"].as_u64().unwrap() >= 4);
+        assert!(!reply.to_string().contains("private"));
+        drop(peer);
+        worker.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn state_verification_sanitizes_errors() {
+        let (jobs, mut rx) = mpsc::channel::<Job>(1);
+        let peer = Peer {
+            events: watch::channel((false, 0)).1,
+            info: json!({"sessionId":"test"}),
+            jobs,
+            gate: Default::default(),
+            revoke: Mutex::new(None),
+            writer: Default::default(),
+        };
+        for (code, want) in [
+            ("denied", "denied"),
+            ("offline", "offline"),
+            ("private", "readFailed"),
+        ] {
+            let args = json!({"expect":{"ok":true}});
+            let (reply, _) = tokio::join!(verify::run(&peer, &args), async {
+                let (_, tx, _) = rx.recv().await.unwrap();
+                tx.send(json!({"error":code,"detail":"private"})).unwrap();
+            });
+            assert_eq!(reply, error(want));
+        }
+    }
+
     #[tokio::test]
     async fn plan_refreshes_stale_once_and_never_replays_unknown() {
         for unknown in [false, true] {
@@ -418,13 +587,14 @@ mod tests {
                 events: watch::channel((false, 0)).1,
                 info: json!({"sessionId":"test"}),
                 jobs,
+                gate: Default::default(),
                 revoke: Mutex::new(None),
                 writer: Default::default(),
             };
             let worker = tokio::spawn(async move {
                 let mut clicks = 0;
                 let mut reads = 0;
-                while let Some((cmd, tx)) = rx.recv().await {
+                while let Some((cmd, tx, _)) = rx.recv().await {
                     let value = match cmd["method"].as_str().unwrap() {
                         "agent.run" => json!({"allowed": true}),
                         "ui.tree" => {
@@ -454,7 +624,7 @@ mod tests {
                 (reads, clicks)
             });
             let args = json!({"goal":"B","steps":[{"when":"A","expect":"B","action":"ui.click","nodeId":"x"}]});
-            let result = plan::run(&peer, "agent.run", &args).await;
+            let result = plan::run(&peer, "agent.run", &args, 0).await;
             drop(peer);
             let calls = worker.await.unwrap();
             if unknown {

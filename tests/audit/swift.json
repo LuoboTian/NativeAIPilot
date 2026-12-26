@@ -1,0 +1,4 @@
+[
+  {"name":"initial","expect":{"cart.phase":"empty","cart.note":null,"cart.flags.local":true,"cart.items.0.quantity":0},"stableMs":120},
+  {"name":"relaunch","expect":{"cart.phase":"empty","cart.receipt.count":0,"cart.receipt.hasItems":false},"stableMs":120}
+]

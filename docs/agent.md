@@ -2,6 +2,8 @@
 
 PilotDebug is an experimental Swift Package Manager product available in `0.1.0-alpha.4`. Check out the same tag for the Mac host, bridge and tests. Use a trusted Mac, Xcode with a matching development signing profile, a current Rust toolchain, Python 3.9+ with `websockets>=15,<16`, and a paired, unlocked iPhone with Developer Mode enabled. Keep the device connected by cable and the demo in front.
 
+The development host also supports [read-only checks across launches and operator pause](agent-audit.md) with an existing alpha.4 QA app. Build the host from this branch for those commands.
+
 ## Run the physical device tests
 
 ```sh

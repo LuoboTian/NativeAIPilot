@@ -74,7 +74,31 @@ def verify(device, launch, revoke):
         assert failure.get("error") == "notObserved" and failure.get("dispatched") and not failure["completed"], failure
         current = qa.cli("ui.tree", target=sid)
         assert any(n["label"] == "Filter applied" for n in current["nodes"])
+        assert "error" in qa.rpc("tools/call", name="resume", arguments={"target": sid})
+        assert qa.cli("pause", target="device")["error"] == "offline"
+        assert qa.cli("pause", target=sid) == {"paused": True}
+        paused = qa.tool("ui.tree", target=sid)
+        for action, args in [("ui.click", dict(snapshotId=current["snapshotId"], nodeId="confirm")),
+                             ("ui.batch", dict(steps=[confirm])), ("agent.run", dict(steps=steps, goal="Confirmed"))]:
+            assert qa.tool(action, target=sid, **args)["error"] == "paused"
+        assert qa.cli("resume", target=sid) == {"paused": False}
+        for old in (current, paused):
+            assert qa.cli("ui.click", target=sid, snapshotId=old["snapshotId"], nodeId="confirm")["error"] == "refreshRequired"
+        fresh = qa.cli("ui.tree", target=sid)
+        assert qa.cli("ui.click", target=sid, snapshotId=fresh["snapshotId"], nodeId="confirm").get("receipt")
+        # Interrupt a plan while its first dispatched action is waiting for an impossible postcondition.
+        command = dict(target=sid, steps=[dict(back, expect="Missing"), edit])
+        with sp.Popen([qa.NAP, "ui.batch", json.dumps(command)], stdout=sp.PIPE) as batch_proc:
+            assert qa.tool("ui.wait", target=sid, label="Review order", timeoutMs=1400).get("verified")
+            assert qa.cli("pause", target=sid)["paused"]
+            assert not qa.cli("resume", target=sid)["paused"]
+            interrupted = json.loads(batch_proc.communicate(timeout=4)[0])
+            assert interrupted.get("error") in ("paused", "interrupted") and interrupted.get("dispatched"), interrupted
+        assert qa.cli("ui.batch", target=sid, steps=[edit]).get("verified")
+        assert qa.cli("pause", target=sid)["paused"]
         revoke(sid)
+        assert qa.cli("resume", target=sid)["error"] == "offline"
+        print("PASS", mode, "operator pause, resume, stale action rejection and plan interruption", flush=True)
         assert qa.cli("ui.next", target=sid, after=0)["error"] == "offline"
         print("PASS", mode, "goal, idempotence, batch, ambiguity, failure stop, revoke", flush=True)
     sid = launch(device, surface="denied")

@@ -1,5 +1,6 @@
 mod host;
 mod plan;
+mod verify;
 use serde_json::{json, Value};
 use std::{
     env, fs,
@@ -33,6 +34,13 @@ fn schema(method: &str) -> Option<Value> {
         }
         "capabilities.list" => "List currently authorized methods and window count",
         "state.read" => "Read allowlisted app state",
+        "state.verify" => {
+            props["expect"] = verify::schema();
+            props["timeoutMs"] = json!({"type":"integer","minimum":1,"maximum":10000});
+            props["stableMs"] = json!({"type":"integer","minimum":0,"maximum":5000});
+            required = json!(["target", "expect"]);
+            "Wait for exact typed fields in one authorized state.read sample. Returns no observed values."
+        }
         "state.snapshot" => "Capture allowlisted state and retain its ID in this session",
         "state.diff" => {
             for key in ["beforeId", "afterId"] {
@@ -137,11 +145,15 @@ fn valid(method: &str, args: &Value) -> bool {
             .all(|(k, v)| match spec["properties"][k]["type"].as_str() {
                 Some("string") => v.as_str().is_some_and(|s| !s.is_empty()),
                 Some("array") => plan::valid_steps(v),
+                Some("object") if k == "expect" => verify::valid_expect(v),
+                Some("integer") if k == "stableMs" => v.as_u64().is_some_and(|ms| ms <= 5000),
                 Some("integer") if k == "after" => v.is_u64(),
                 Some("integer") => v.as_u64().is_some_and(|n| (1..=10000).contains(&n)),
                 Some("boolean") => v.is_boolean(),
                 _ => false,
             })
+        && (method != "state.verify"
+            || args["stableMs"].as_u64().unwrap_or(0) < args["timeoutMs"].as_u64().unwrap_or(3000))
         && (method != "agent.run"
             || args["goal"]
                 .as_str()
@@ -191,7 +203,7 @@ fn rpc(req: Value) -> Option<Value> {
         }
         Some("ping") => json!({}),
         Some("tools/list") => {
-            json!({"tools":(["target.list","capabilities.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
+            json!({"tools":(["target.list","capabilities.list","ui.tree","ui.click","ui.wait","ui.input","ui.scroll","ui.back","ui.screenshot","ui.watch","ui.next","ui.delta","ui.batch","agent.run","state.read","state.verify","state.snapshot","state.diff","runtime.inspect","runtime.read"].into_iter().filter_map(schema).collect::<Vec<_>>())})
         }
         Some("tools/call") => {
             let method = params["name"].as_str().unwrap_or("");

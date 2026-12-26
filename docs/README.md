@@ -2,6 +2,7 @@
 
 - [GitFlow 分支与发布规范](../CONTRIBUTING.md)
 - [SDK 接入](integration.md) 和 [Agent 调试与复现步骤](agent.md)
+- [NAP-104 · 只读业务验收与人工接管](specs/NAP-104.md) · [接入说明](agent-audit.md) · [真机记录](memory/NAP-104.md)
 - [NAP-103 · iPhone 应用内实时 Agent](specs/NAP-103.md)
 - [NAP-103 · 真机回归与同包延迟对比](memory/NAP-103.md)
 - [实时通道、增量观察与目标执行](agent-live.md)
