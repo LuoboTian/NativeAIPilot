@@ -37,6 +37,15 @@ jobs:
         run: ./scripts/test-sdk-author.sh
       - name: Test mock SDKs and build for iPhone without signing
         run: ./scripts/test-modules.sh --build-only
+  assistant:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test Swift and Objective-C services, App Intent metadata and build isolation
+        run: ./scripts/test-assistant.sh --build-only
   ios:
     if: github.event_name != 'push' || github.ref != 'refs/heads/develop'
     runs-on: macos-26
